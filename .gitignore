@@ -3,3 +3,13 @@ dist
 .DS_Store
 .netlify
 .wrangler
+
+# Local environment files and Cloudflare dev secrets — never commit these.
+# The repo is public, and .env* / .dev.vars are where DATABASE_URL,
+# SESSION_SECRET and RESEND_API_KEY live during local development.
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+*.local

@@ -82,6 +82,52 @@ export const ROUTES = {
   "/api/track": { POST: track.onRequestPost },
 };
 
+// Security headers applied to every response the Worker sends — API JSON
+// and static pages alike — in withSecurityHeaders() below.
+//
+// The CSP is shaped by what the app actually does, so it doesn't break it:
+// - Google Fonts is the only external origin the pages load (stylesheet
+//   from fonts.googleapis.com, font files from fonts.gstatic.com).
+// - style-src needs 'unsafe-inline': React style props and the <style>
+//   blocks in App.jsx / shared.jsx / AuthShell.jsx are inline by design.
+//   script-src stays 'self' — there are no inline or external scripts.
+// - img-src allows https: because listing photos (e.g. Zillow's og:image)
+//   and agents' logos/headshots are hosted off-origin, plus data:/blob:
+//   for uploaded photos the editors hold as object URLs and data URIs.
+// - frame-ancestors 'none' (with X-Frame-Options for older browsers):
+//   nothing is meant to embed PostKey in an iframe.
+export const SECURITY_HEADERS = {
+  "Content-Security-Policy": [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' data: blob:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; "),
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+};
+
+// Returns a copy of `response` carrying the security headers, preserving
+// its status and body. A copy rather than mutating in place: responses
+// that came through HTMLRewriter or the assets binding can have immutable
+// headers, and a header must never be able to break the response itself.
+export function withSecurityHeaders(response) {
+  const headers = new Headers(response.headers);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
+  const body = [204, 205, 304].includes(response.status) ? null : response.body;
+  return new Response(body, { status: response.status, statusText: response.statusText, headers });
+}
+
 /* global HTMLRewriter -- provided by the Workers runtime */
 
 // Link-preview scrapers (Facebook, LinkedIn, iMessage) mostly ignore a
@@ -159,9 +205,9 @@ export default {
     const route = ROUTES[pathname];
     if (route) {
       const handler = route[request.method];
-      if (!handler) return new Response("Method not allowed", { status: 405 });
+      if (!handler) return withSecurityHeaders(new Response("Method not allowed", { status: 405 }));
       try {
-        return await handler({ request, env, ctx });
+        return withSecurityHeaders(await handler({ request, env, ctx }));
       } catch (err) {
         // An uncaught error here would otherwise surface as Cloudflare's
         // generic "Worker threw exception" HTML page (error 1101) — useless
@@ -181,16 +227,16 @@ export default {
         // enough for it to finish after the response has gone out.
         const alert = sendErrorAlert({ env, ref, pathname, method: request.method, error: err });
         if (ctx?.waitUntil) ctx.waitUntil(alert); else await alert.catch(() => {});
-        return new Response(
+        return withSecurityHeaders(new Response(
           JSON.stringify({ error: `Something went wrong on our end. Please try again. (ref: ${ref})`, ref }),
           { status: 500, headers: { "Content-Type": "application/json" } }
-        );
+        ));
       }
     }
     // Not an API route — serve the built static site (index.html fallback
     // for client-side routing is handled by the `not_found_handling` setting
     // on the assets binding in wrangler.toml).
     const response = await rewriteBioPage(await env.ASSETS.fetch(request), request, env);
-    return absolutizeShareTags(response, request);
+    return withSecurityHeaders(absolutizeShareTags(response, request));
   },
 };
