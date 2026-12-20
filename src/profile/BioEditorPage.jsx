@@ -3,7 +3,7 @@ import {
   Plus, X, Loader2, CheckCircle2, RefreshCw, Copy, Check, ExternalLink,
   ChevronDown, ChevronUp, GripVertical, Smartphone, Monitor, RotateCcw, Eye, ImagePlus,
 } from "lucide-react";
-import { UI, ACCENT, ACCENT_PRESETS, ERROR, WHITE, TopNav, DEFAULT_HEADSHOT_URL } from "../shared.jsx";
+import { UI, ACCENT, ACCENT_PRESETS, ColorSwatchPicker, ERROR, WHITE, TopNav, DEFAULT_HEADSHOT_URL } from "../shared.jsx";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { QrCodeButton } from "./QrCodeButton.jsx";
 import { BioPage, LISTING_STATUSES } from "./BioPage.jsx";
@@ -18,9 +18,6 @@ const TAGLINE_MAX = 80;
 // Suggestions for the title before the brokerage. Free text, since
 // designations vary by state and brokerage.
 const TITLE_SUGGESTIONS = ["REALTOR®", "Real Estate Agent", "Broker", "Associate Broker", "Broker Associate", "Salesperson", "Team Lead"];
-
-// Accent quick picks: RE/MAX blue (default), navy, red, green.
-const ACCENT_SWATCHES = ["#003DA5", "#0B2A5B", "#DC1C2E", "#1F6F5C"];
 
 const DEFAULTS = {
   handle: "", tagline: "", brokerage: "", title: "", bgColor: UI.ink, boxColor: DEFAULT_ACCENT,
@@ -415,24 +412,16 @@ export function BioEditorPage({ onSwitchTool, onGoHome }) {
                 <p className="font-body text-xs mb-2.5" style={{ color: UI.inkSoft }}>
                   Used for your Save My Contact button, icons, and the header.
                 </p>
-                <div className="flex flex-wrap items-center gap-2.5 mb-3">
-                  {[...new Set([...ACCENT_SWATCHES, ...(brandKit?.accentColor ? [brandKit.accentColor.toUpperCase()] : [])])].map((c) => {
-                    const selected = (profile.boxColor || "").toUpperCase() === c.toUpperCase();
-                    return (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => setField("boxColor")(c)}
-                        aria-label={`Accent ${c}${c.toUpperCase() === (brandKit?.accentColor || "").toUpperCase() ? " (your brand color)" : ""}`}
-                        aria-pressed={selected}
-                        className="rounded-full transition"
-                        style={{ width: 36, height: 36, background: c, boxShadow: selected ? `0 0 0 2px ${WHITE}, 0 0 0 4px ${UI.ink}` : `inset 0 0 0 1px rgba(0,0,0,0.12)` }}
-                      />
-                    );
-                  })}
-                </div>
-                <div className="mb-1 max-w-[220px]">
-                  <ColorField label="Custom" value={profile.boxColor} onChange={setField("boxColor")} />
+                {/* Same picker and presets as the post tools and the brand kit, so
+                    a color picked in one place can be picked again here. The
+                    agent's own brand color is added when it isn't a preset. */}
+                <div className="mb-3">
+                  <ColorSwatchPicker
+                    value={profile.boxColor || ""}
+                    onChange={setField("boxColor")}
+                    presets={[...new Set([...ACCENT_PRESETS, ...(brandKit?.accentColor ? [brandKit.accentColor.toUpperCase()] : [])])]}
+                    size="2.2rem"
+                  />
                 </div>
                 {readableAccent(profile.boxColor) !== (profile.boxColor || "").toUpperCase() && /^#[0-9a-f]{6}$/i.test(profile.boxColor || "") && (
                   <p className="font-body text-xs mb-3" style={{ color: UI.inkSoft }}>
@@ -804,18 +793,6 @@ function LabeledMini({ label, value, onChange, wide = false }) {
         onBlur={(e) => e.currentTarget.style.borderColor = UI.line}
       />
     </span>
-  );
-}
-
-function ColorField({ label, value, onChange }) {
-  return (
-    <div>
-      <label className="font-mono text-xs uppercase tracking-wide block mb-1.5" style={{ color: UI.inkSoft }}>{label}</label>
-      <div className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 border" style={{ borderColor: UI.line, background: UI.card }}>
-        <span className="w-7 h-7 rounded-md flex-shrink-0" style={{ background: value, border: `1px solid ${UI.line}` }} />
-        <input value={value} onChange={(e) => onChange(e.target.value)} className="font-body flex-1 bg-transparent text-sm outline-none uppercase min-w-0" style={{ color: UI.ink }} />
-      </div>
-    </div>
   );
 }
 
