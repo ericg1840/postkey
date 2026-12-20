@@ -1,0 +1,393 @@
+// Open House Kit page layouts, as a flat list of drawing operations in PDF
+// points (1/72 in) on US Letter, measured from the TOP-left corner.
+//
+// One layout feeds two renderers (src/openHouse/render.js): the on-screen
+// canvas preview and the downloaded PDF. Drawing both from the same list is
+// what keeps the preview honest. The layout never touches the DOM or the
+// PDF library; text is measured through the `metrics` object it's handed,
+// so tests can run it with a stand-in and check every operation stays
+// inside the print margins.
+//
+// Operations:
+//   { type: "rect",  x, y, w, h, fill?, stroke?, lineWidth? }
+//   { type: "line",  x1, y1, x2, y2, color, width }
+//   { type: "text",  x, y, text, size, bold, color }      y = baseline
+//   { type: "image", key, x, y, w, h, fit: "cover" | "contain", circle? }
+//   { type: "qr",    x, y, size, count, dark: (row, col) => boolean }
+
+export const PAGE_W = 612;
+export const PAGE_H = 792;
+// Half an inch all round: inside what every home and office printer can
+// reach, including the wider bottom margin many inkjets need.
+export const MARGIN = 36;
+const CW = PAGE_W - MARGIN * 2;
+const BOTTOM = PAGE_H - MARGIN;
+
+const INK = "#1B2430";
+const SOFT = "#5B6472";
+const RULE = "#C9CED6";
+const WHITE = "#FFFFFF";
+
+// How far glyphs reach above and below the baseline, as a share of the font
+// size — Helvetica's ascender and descender, rounded outwards.
+export const ASCENT = 0.75;
+export const DESCENT = 0.22;
+
+const ELLIPSIS = "…";
+
+// The widest prefix of `text` (plus an ellipsis) that fits `maxW`.
+function truncate(metrics, text, size, bold, maxW) {
+  if (metrics.width(text, size, bold) <= maxW) return text;
+  let lo = 0;
+  let hi = text.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (metrics.width(text.slice(0, mid).trimEnd() + ELLIPSIS, size, bold) <= maxW) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo > 0 ? text.slice(0, lo).trimEnd() + ELLIPSIS : "";
+}
+
+// Largest size from `size` down to `minSize` at which `text` fits on one
+// line; below that it's truncated rather than allowed to run off the page.
+export function fitLine(metrics, text, size, minSize, bold, maxW) {
+  let s = size;
+  while (s > minSize && metrics.width(text, s, bold) > maxW) s -= 0.5;
+  return { text: truncate(metrics, text, s, bold, maxW), size: s };
+}
+
+// Greedy word wrap. Words longer than a line (a URL, an email address) are
+// broken by character. Past `maxLines` the last line ends in an ellipsis.
+export function wrap(metrics, text, size, bold, maxW, maxLines = Infinity) {
+  const words = String(text || "").trim().split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = "";
+  const push = (l) => { lines.push(l); };
+
+  for (let word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (metrics.width(candidate, size, bold) <= maxW) { line = candidate; continue; }
+    if (line) { push(line); line = ""; }
+    while (metrics.width(word, size, bold) > maxW) {
+      let n = word.length - 1;
+      while (n > 1 && metrics.width(word.slice(0, n), size, bold) > maxW) n--;
+      push(word.slice(0, n));
+      word = word.slice(n);
+    }
+    line = word;
+  }
+  if (line) push(line);
+
+  if (lines.length <= maxLines) return { lines, truncated: false };
+  const kept = lines.slice(0, Math.max(0, maxLines));
+  if (kept.length) {
+    // Mark the cut: the ellipsis goes on the last kept line, shortening it
+    // if the line was already full.
+    const last = kept.length - 1;
+    kept[last] = truncate(metrics, kept[last].replace(/[\s,;:.]+$/, "") + ELLIPSIS, size, bold, maxW);
+  }
+  return { lines: kept, truncated: true };
+}
+
+const text = (x, y, value, size, bold, color) => ({ type: "text", x, y, text: value, size, bold, color });
+const rightText = (metrics, right, y, value, size, bold, color) =>
+  text(right - metrics.width(value, size, bold), y, value, size, bold, color);
+const centerText = (metrics, cx, y, value, size, bold, color) =>
+  text(cx - metrics.width(value, size, bold) / 2, y, value, size, bold, color);
+
+// Lays the footer lines out upwards from the bottom margin; returns the ops
+// and the y of the top of the topmost line.
+function footerBlock(metrics, lines, size, color, bold = false) {
+  const leading = size * 1.3;
+  const ops = [];
+  let baseline = BOTTOM - size * DESCENT;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    ops.push(centerText(metrics, PAGE_W / 2, baseline, lines[i], size, bold, color));
+    baseline -= leading;
+  }
+  return { ops, top: baseline + leading - size * ASCENT };
+}
+
+// Fits an image of aspect `aspect` (w/h) inside a maxW x maxH box.
+function containBox(aspect, maxW, maxH) {
+  if (!aspect || !Number.isFinite(aspect)) return { w: maxW, h: maxH };
+  return aspect > maxW / maxH ? { w: maxW, h: maxW / aspect } : { w: maxH * aspect, h: maxH };
+}
+
+/**
+ * @param data {
+ *   accent, price, address, stats, dateLine, timeLine, description, footer,
+ *   agent: { name, brokerage, phone, email },
+ *   heroAspect: number | null,   // null = no hero photo
+ *   thumbCount: 0..4,
+ *   hasHeadshot: boolean,
+ *   logoAspect: number | null,   // null = no logo
+ *   qr: { count, dark(row, col) } | null,
+ * }
+ * @returns { ops, descriptionTruncated }
+ */
+export function layoutFlyer(data, metrics) {
+  const ops = [];
+  let y = MARGIN;
+
+  // ---- Hero photo ----
+  if (data.heroAspect) {
+    // Shorter when the photo row is coming, so a full 60-word description
+    // still fits above the agent block (test/openHouse.test.mjs checks).
+    const heroH = data.thumbCount ? 236 : 300;
+    ops.push({ type: "image", key: "hero", x: MARGIN, y, w: CW, h: heroH, fit: "cover" });
+    y += heroH;
+  }
+
+  // ---- Open house banner ----
+  const bannerH = data.heroAspect ? 62 : 84;
+  const pad = 18;
+  ops.push({ type: "rect", x: MARGIN, y, w: CW, h: bannerH, fill: data.accent });
+  const titleSize = data.heroAspect ? 24 : 30;
+  const title = "OPEN HOUSE";
+  const titleW = metrics.width(title, titleSize, true);
+  ops.push(text(MARGIN + pad, y + bannerH / 2 + titleSize * 0.36, title, titleSize, true, WHITE));
+
+  const whenMaxW = CW - pad * 2 - titleW - 24;
+  const when = [
+    data.dateLine && { value: data.dateLine, size: 15, bold: true },
+    data.timeLine && { value: data.timeLine, size: 13, bold: false },
+  ].filter(Boolean);
+  if (when.length) {
+    const lineGap = 6;
+    const fitted = when.map((w) => ({ ...w, ...fitLine(metrics, w.value, w.size, 9, w.bold, whenMaxW) }));
+    const blockH = fitted.reduce((sum, w) => sum + w.size * ASCENT, 0) + lineGap * (fitted.length - 1);
+    let baseline = y + (bannerH - blockH) / 2;
+    for (const w of fitted) {
+      baseline += w.size * ASCENT;
+      ops.push(rightText(metrics, MARGIN + CW - pad, baseline, w.text, w.size, w.bold, WHITE));
+      baseline += lineGap;
+    }
+  }
+  y += bannerH + 22;
+
+  // ---- Price, address, stats ----
+  if (data.price) {
+    const p = fitLine(metrics, data.price, 28, 16, true, CW);
+    ops.push(text(MARGIN, y + p.size * ASCENT, p.text, p.size, true, INK));
+    y += p.size * ASCENT + 10;
+  }
+  if (data.address) {
+    const a = fitLine(metrics, data.address, 16, 10, true, CW);
+    ops.push(text(MARGIN, y + a.size * ASCENT, a.text, a.size, true, INK));
+    y += a.size * ASCENT + 8;
+  }
+  if (data.stats) {
+    const s = fitLine(metrics, data.stats, 12, 9, false, CW);
+    ops.push(text(MARGIN, y + s.size * ASCENT, s.text, s.size, false, SOFT));
+    y += s.size * ASCENT + 6;
+  }
+  y += 12;
+
+  // ---- Photo row ----
+  const n = Math.min(4, data.thumbCount || 0);
+  if (n > 0) {
+    const gap = 8;
+    // Never wider than half the page: one or two extra photos stay
+    // supporting shots instead of turning into a second hero.
+    const tw = Math.min((CW - gap * (n - 1)) / n, (CW - gap) / 2);
+    const th = n <= 2 ? 112 : 90;
+    for (let i = 0; i < n; i++) {
+      ops.push({ type: "image", key: `thumb${i}`, x: MARGIN + i * (tw + gap), y, w: tw, h: th, fit: "cover" });
+    }
+    y += th + 18;
+  }
+
+  // ---- Footer (bottom up), then the agent block above it ----
+  const footerLines = data.footer ? wrap(metrics, data.footer, 7.5, false, CW, 2).lines : [];
+  const footer = footerBlock(metrics, footerLines, 7.5, SOFT);
+  const agentH = 86;
+  const agentBottom = (footerLines.length ? footer.top : BOTTOM) - 10;
+  const agentTop = agentBottom - agentH;
+  const agent = data.agent || {};
+  const hasAgentBlock = !!(agent.name || agent.brokerage || agent.phone || agent.email || data.hasHeadshot || data.logoAspect || data.qr);
+  if (hasAgentBlock) ops.push({ type: "line", x1: MARGIN, y1: agentTop, x2: MARGIN + CW, y2: agentTop, color: RULE, width: 0.75 });
+
+  const innerTop = agentTop + 12;
+  const innerH = agentH - 12;
+  let textX = MARGIN;
+  if (data.hasHeadshot) {
+    const d = 66;
+    ops.push({ type: "image", key: "headshot", x: MARGIN, y: innerTop + (innerH - d) / 2, w: d, h: d, fit: "cover", circle: true });
+    textX = MARGIN + d + 14;
+  }
+
+  let rightEdge = MARGIN + CW;
+  if (data.qr) {
+    const caption = "Scan for my page";
+    const captionSize = 6.5;
+    const qrSize = 58;
+    const blockH = qrSize + 4 + captionSize;
+    const qy = innerTop + (innerH - blockH) / 2;
+    ops.push({ type: "qr", x: rightEdge - qrSize, y: qy, size: qrSize, count: data.qr.count, dark: data.qr.dark });
+    ops.push(centerText(metrics, rightEdge - qrSize / 2, qy + qrSize + 4 + captionSize * ASCENT, caption, captionSize, false, SOFT));
+    rightEdge -= qrSize + 16;
+  }
+  if (data.logoAspect) {
+    const box = containBox(data.logoAspect, 110, 48);
+    ops.push({ type: "image", key: "logo", x: rightEdge - box.w, y: innerTop + (innerH - box.h) / 2, w: box.w, h: box.h, fit: "contain" });
+    rightEdge -= box.w + 16;
+  }
+
+  const agentLines = [
+    data.agent?.name && { value: data.agent.name, size: 15, bold: true, color: INK },
+    data.agent?.brokerage && { value: data.agent.brokerage, size: 10.5, bold: false, color: SOFT },
+    data.agent?.phone && { value: data.agent.phone, size: 10.5, bold: false, color: INK },
+    data.agent?.email && { value: data.agent.email, size: 10.5, bold: false, color: INK },
+  ].filter(Boolean);
+  const textMaxW = Math.max(40, rightEdge - textX);
+  const fittedAgent = agentLines.map((l) => ({ ...l, ...fitLine(metrics, l.value, l.size, 7, l.bold, textMaxW) }));
+  const gapAfter = (i) => (i === 0 ? 6 : 4);
+  const agentBlockH = fittedAgent.reduce((sum, l, i) => sum + l.size * ASCENT + (i < fittedAgent.length - 1 ? gapAfter(i) : 0), 0);
+  let baseline = innerTop + (innerH - agentBlockH) / 2;
+  fittedAgent.forEach((l, i) => {
+    baseline += l.size * ASCENT;
+    ops.push(text(textX, baseline, l.text, l.size, l.bold, l.color));
+    baseline += gapAfter(i);
+  });
+
+  ops.push(...footer.ops);
+
+  // ---- Description: whatever room is left between the photos and the agent ----
+  let descriptionTruncated = false;
+  if (data.description) {
+    const size = 11.5;
+    const leading = 16;
+    const room = agentTop - 14 - y;
+    const maxLines = Math.floor((room - size * ASCENT) / leading) + 1;
+    if (maxLines >= 1) {
+      const w = wrap(metrics, data.description, size, false, CW, maxLines);
+      descriptionTruncated = w.truncated;
+      w.lines.forEach((line, i) => ops.push(text(MARGIN, y + size * ASCENT + i * leading, line, size, false, INK)));
+    } else {
+      descriptionTruncated = true;
+    }
+  }
+
+  return { ops, descriptionTruncated };
+}
+
+export const SIGN_IN_ROWS = 15;
+export const SIGN_IN_COLUMNS = [
+  { label: "Name", w: 140 },
+  { label: "Phone", w: 96 },
+  { label: "Email", w: 150 },
+  { label: "Working with an agent? (Y/N)", w: 72 },
+  { label: "Notes", w: 82 },
+];
+
+/**
+ * Light on ink: no filled areas, one thin accent rule, everything else
+ * black/gray line work, so it prints cleanly in black and white.
+ *
+ * @param data { accent, title, address, dateLine, timeLine, hostLine,
+ *               privacyNote, footer, logoAspect }
+ */
+export function layoutSignIn(data, metrics) {
+  const ops = [];
+  let y = MARGIN;
+
+  let headerRight = MARGIN + CW;
+  if (data.logoAspect) {
+    const box = containBox(data.logoAspect, 110, 40);
+    ops.push({ type: "image", key: "logo", x: MARGIN + CW - box.w, y, w: box.w, h: box.h, fit: "contain" });
+    headerRight -= box.w + 16;
+  }
+  const headerW = headerRight - MARGIN;
+
+  const t = fitLine(metrics, "Open House Sign-In", 22, 14, true, headerW);
+  ops.push(text(MARGIN, y + t.size * ASCENT, t.text, t.size, true, INK));
+  y += t.size * ASCENT + 12;
+
+  if (data.address) {
+    const a = fitLine(metrics, data.address, 13, 9, true, headerW);
+    ops.push(text(MARGIN, y + a.size * ASCENT, a.text, a.size, true, INK));
+    y += a.size * ASCENT + 7;
+  }
+  const when = [data.dateLine, data.timeLine].filter(Boolean).join(" · ");
+  if (when) {
+    const w = fitLine(metrics, when, 11, 8, false, CW);
+    ops.push(text(MARGIN, y + w.size * ASCENT, w.text, w.size, false, INK));
+    y += w.size * ASCENT + 7;
+  }
+  if (data.hostLine) {
+    const h = fitLine(metrics, data.hostLine, 9.5, 7, false, CW);
+    ops.push(text(MARGIN, y + h.size * ASCENT, h.text, h.size, false, SOFT));
+    y += h.size * ASCENT + 4;
+  }
+  y = Math.max(y, MARGIN + (data.logoAspect ? 40 : 0)) + 8;
+  ops.push({ type: "line", x1: MARGIN, y1: y, x2: MARGIN + CW, y2: y, color: data.accent, width: 2 });
+  y += 16;
+
+  // ---- Footer first, so the table can take exactly the room that's left ----
+  const footerLines = [
+    ...(data.footer ? wrap(metrics, data.footer, 7, false, CW, 2).lines : []),
+  ];
+  const footer = footerBlock(metrics, footerLines, 7, SOFT);
+  const privacyBottom = (footerLines.length ? footer.top : BOTTOM) - 4;
+  const privacy = fitLine(metrics, data.privacyNote || "", 8.5, 6.5, true, CW);
+  if (privacy.text) ops.push(centerText(metrics, PAGE_W / 2, privacyBottom - privacy.size * DESCENT, privacy.text, privacy.size, true, INK));
+  const tableBottom = privacyBottom - privacy.size - 12;
+
+  // ---- Table ----
+  const headerSize = 8.5;
+  const headerLeading = 10;
+  const cellPad = 5;
+  const headerLines = SIGN_IN_COLUMNS.map((c) => wrap(metrics, c.label, headerSize, true, c.w - cellPad * 2, 3).lines);
+  const headerH = 10 + Math.max(...headerLines.map((l) => l.length)) * headerLeading;
+  const tableTop = y;
+  const rowH = Math.min(40, Math.floor(((tableBottom - tableTop - headerH) / SIGN_IN_ROWS) * 2) / 2);
+  const tableH = headerH + rowH * SIGN_IN_ROWS;
+
+  let x = MARGIN;
+  SIGN_IN_COLUMNS.forEach((c, i) => {
+    headerLines[i].forEach((line, j) => {
+      ops.push(text(x + cellPad, tableTop + 6 + headerSize * ASCENT + j * headerLeading, line, headerSize, true, INK));
+    });
+    x += c.w;
+  });
+  ops.push({ type: "line", x1: MARGIN, y1: tableTop + headerH, x2: MARGIN + CW, y2: tableTop + headerH, color: INK, width: 1 });
+  for (let r = 1; r < SIGN_IN_ROWS; r++) {
+    const ry = tableTop + headerH + r * rowH;
+    ops.push({ type: "line", x1: MARGIN, y1: ry, x2: MARGIN + CW, y2: ry, color: RULE, width: 0.6 });
+  }
+  x = MARGIN;
+  SIGN_IN_COLUMNS.slice(0, -1).forEach((c) => {
+    x += c.w;
+    ops.push({ type: "line", x1: x, y1: tableTop, x2: x, y2: tableTop + tableH, color: RULE, width: 0.6 });
+  });
+  // Inset by half the stroke so the border's outer edge sits on the margin.
+  const border = 0.9;
+  ops.push({ type: "rect", x: MARGIN + border / 2, y: tableTop, w: CW - border, h: tableH, stroke: SOFT, lineWidth: border });
+
+  ops.push(...footer.ops);
+  return { ops, rowHeight: rowH };
+}
+
+// The page area each operation covers — what the margin test checks, and
+// handy for debugging a layout that runs off the page.
+export function opBounds(op, metrics) {
+  switch (op.type) {
+    case "rect": {
+      const half = op.stroke ? (op.lineWidth || 1) / 2 : 0;
+      return { x0: op.x - half, y0: op.y - half, x1: op.x + op.w + half, y1: op.y + op.h + half };
+    }
+    case "image":
+      return { x0: op.x, y0: op.y, x1: op.x + op.w, y1: op.y + op.h };
+    case "qr":
+      return { x0: op.x, y0: op.y, x1: op.x + op.size, y1: op.y + op.size };
+    case "line": {
+      const half = op.width / 2;
+      return { x0: Math.min(op.x1, op.x2) - (op.y1 === op.y2 ? 0 : half), y0: Math.min(op.y1, op.y2) - (op.y1 === op.y2 ? half : 0), x1: Math.max(op.x1, op.x2) + (op.y1 === op.y2 ? 0 : half), y1: Math.max(op.y1, op.y2) + (op.y1 === op.y2 ? half : 0) };
+    }
+    case "text":
+      return { x0: op.x, y0: op.y - op.size * ASCENT, x1: op.x + metrics.width(op.text, op.size, op.bold), y1: op.y + op.size * DESCENT };
+    default:
+      return null;
+  }
+}
