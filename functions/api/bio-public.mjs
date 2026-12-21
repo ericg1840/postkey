@@ -1,7 +1,7 @@
 import { getDb } from "../_lib/db.mjs";
 import { json } from "../_lib/auth.mjs";
 import { logEvent } from "../_lib/activity.mjs";
-import { checkRateLimit, getClientIp } from "../_lib/rateLimit.mjs";
+import { allowPublicRead, checkRateLimit, getClientIp } from "../_lib/rateLimit.mjs";
 import { normalizePhone } from "../_lib/vcard.mjs";
 
 // Counted once per visitor per page per half hour: without this, every
@@ -22,6 +22,9 @@ export async function onRequestGet({ request, env }) {
   if (!handle) return json({ error: "Handle is required." }, { status: 400 });
 
   const db = getDb(env);
+  if (!(await allowPublicRead(db, request, "bio-public"))) {
+    return json({ error: "Too many requests. Please try again in a few minutes." }, { status: 429 });
+  }
   const [kit] = await db.sql`
     SELECT k.user_id, agent_name, headshot_url, bio_tagline, bio_brokerage, bio_bg_color, bio_box_color, bio_name_font, bio_name_size, bio_button_style, bio_bg_image_url, bio_bg_tint,
            agent_phone, agent_email, license_number, office_phone, bio_title, bio_show_contact, bio_show_license, bio_show_eho
