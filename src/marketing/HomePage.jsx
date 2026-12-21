@@ -211,6 +211,45 @@ const STEPS = [
   { n: "3", title: "Download and post.", text: "Feed, story, Facebook, and portrait sizes are all ready from the same design." },
 ];
 
+// Every answer describes what the product does today, so keep them in step
+// with it. Pricing says no more than the hero does until plans are decided.
+const FAQS = [
+  { q: "How much does PostKey cost?", a: "PostKey is free to start, and you don't need a credit card." },
+  { q: "Do I need design experience?", a: "No. Set up your logo, colors, headshot and contact info once, then pick a layout and add your photo and details." },
+  { q: "Does PostKey post to my social accounts for me?", a: "No. You download your post, or send it to your phone's share sheet, and publish it yourself. Nothing goes out until you put it there." },
+  { q: "What sizes do I get?", a: "Listing posts come in square, story, portrait and landscape, so one design works across your feeds and stories." },
+  { q: "Does it work on my phone?", a: "Yes. PostKey runs in your web browser on a phone or a computer, with nothing to install." },
+  { q: "Can I import a listing from Zillow?", a: "On your Key Link page, pasting a Zillow link fills in the address, price, beds and baths. Zillow sometimes blocks this, and you can type them in instead. For posts, you add the photos and details yourself." },
+  { q: "What happens to my photos?", a: "Photos are edited on your device. When you download or share a post, a copy of the finished image is saved to your Post Library so you can get it again." },
+  { q: "How do I delete my account?", a: `Email ${SUPPORT_EMAIL} and we'll delete your account and its content. Backup copies expire on their own schedule.` },
+];
+
+// <details> keeps every answer in the page for search and screen readers, and
+// opens and closes without any script.
+function Faq() {
+  return (
+    <section id="faq" className="py-20 sm:py-28" style={{ scrollMarginTop: 52 }}>
+      <Reveal className="max-w-3xl mx-auto px-6">
+        <h2 className="text-center" style={{ ...HEADLINE, fontSize: "clamp(2.25rem, 5vw, 3.5rem)" }}>Questions, answered.</h2>
+        <div className="mt-12" style={{ borderTop: `1px solid ${A.line}` }}>
+          {FAQS.map((item) => (
+            <details key={item.q} className="group" style={{ borderBottom: `1px solid ${A.line}` }}>
+              <summary className="flex items-center justify-between gap-4 py-4 cursor-pointer list-none [&::-webkit-details-marker]:hidden" style={{ color: A.ink, fontSize: "1.0625rem", fontWeight: 600 }}>
+                {item.q}
+                <ChevronRight size={18} className="flex-shrink-0 transition-transform group-open:rotate-90" />
+              </summary>
+              <p className="pb-5 pr-8" style={{ color: A.muted, fontSize: "1rem", lineHeight: 1.55 }}>{item.a}</p>
+            </details>
+          ))}
+        </div>
+        <p className="mt-6 text-center" style={{ color: A.muted, fontSize: "0.9375rem" }}>
+          Something else? Email <a href={`mailto:${SUPPORT_EMAIL}`} className="inline-block py-2 hover:underline" style={{ color: A.link }}>{SUPPORT_EMAIL}</a>
+        </p>
+      </Reveal>
+    </section>
+  );
+}
+
 function PrimaryButton({ onClick, children, large }) {
   return (
     <button
@@ -495,11 +534,12 @@ export function HomePage({ onGetStarted, onLogIn, onAbout, onPrivacy, onTerms })
             <Logo size={24} />
             <span className="font-semibold whitespace-nowrap" style={{ color: A.ink, fontSize: "1.0625rem", letterSpacing: "-0.01em" }}>PostKey</span>
           </div>
-          <nav className="hidden md:flex items-center gap-8">
+          <nav className="hidden md:flex items-center gap-4 lg:gap-8 whitespace-nowrap">
             <a href="#examples" className="inline-flex items-center hover:opacity-100" style={navLink}>Examples</a>
             <a href="#sizes" className="inline-flex items-center hover:opacity-100" style={navLink}>Sizes</a>
             <a href="#expect" className="inline-flex items-center hover:opacity-100" style={navLink}>What You Get</a>
             <a href="#how-it-works" className="inline-flex items-center hover:opacity-100" style={navLink}>How It Works</a>
+            <a href="#faq" className="inline-flex items-center hover:opacity-100" style={navLink}>FAQ</a>
             <PageLink page="about" onOpen={onAbout} className="inline-flex items-center hover:opacity-100" style={navLink}>About</PageLink>
           </nav>
           <div className="flex items-center gap-3 sm:gap-4 flex-shrink-0">
@@ -661,6 +701,8 @@ export function HomePage({ onGetStarted, onLogIn, onAbout, onPrivacy, onTerms })
         </div>
       </section>
 
+      <Faq />
+
       {/* FINAL CTA */}
       <section className="py-24 sm:py-32 text-center">
         <Reveal className="max-w-3xl mx-auto px-6">
@@ -689,6 +731,7 @@ export function HomePage({ onGetStarted, onLogIn, onAbout, onPrivacy, onTerms })
             <div className="flex flex-wrap items-center gap-x-5">
               <a href="#examples" className="inline-flex items-center hover:underline" style={footLink}>Examples</a>
               <a href="#how-it-works" className="inline-flex items-center hover:underline" style={footLink}>How It Works</a>
+              <a href="#faq" className="inline-flex items-center hover:underline" style={footLink}>FAQ</a>
               <PageLink page="about" onOpen={onAbout} className="inline-flex items-center hover:underline" style={footLink}>About</PageLink>
               <PageLink page="privacy" onOpen={onPrivacy} className="inline-flex items-center hover:underline" style={footLink}>Privacy Policy</PageLink>
               <PageLink page="terms" onOpen={onTerms} className="inline-flex items-center hover:underline" style={footLink}>Terms of Service</PageLink>
