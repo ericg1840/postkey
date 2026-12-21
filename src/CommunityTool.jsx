@@ -10,6 +10,7 @@ import {
   peekDraftHandoff, clearDraftHandoff, loadPostDrafts, SaveForLaterButton,
   canvasToPngBlob, canvasThumbDataUrl, downloadBlob, canvasBlockedMessage, THUMB_ASPECTS,
   makeFieldUpdater,
+  useStickyPanelTop,
 } from "./shared.jsx";
 import { useAuth, api } from "./auth/AuthContext.jsx";
 import { LOCAL_STYLE_LABELS, ellipsizeLines, postTitle, postFileBase, clientTypeLabel } from "./lib/localPost.mjs";
@@ -954,6 +955,8 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
   // page (see the comment above), so clicking a step number there scrolls
   // to that section instead of switching a hidden panel.
   const sectionRefs = useRef({});
+  const previewPanelRef = useRef(null);
+  useStickyPanelTop(previewPanelRef, 82 + 24);
   const goToStep = (n) => {
     setMobileStep(n);
     const el = sectionRefs.current[n];
@@ -1525,10 +1528,9 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
               and letting it scroll inside keeps the graphic on screen and the
               buttons reachable at any window height. */}
           <div
-            ref={(el) => { sectionRefs.current[3] = el; }}
-            className={`${mobileStep === 3 ? "" : "hidden md:block"} md:sticky md:col-start-2 md:row-span-full md:max-h-[calc(100dvh-82px-3rem)] md:overflow-y-auto`}
+            ref={(el) => { sectionRefs.current[3] = el; previewPanelRef.current = el; }}
+            className={`${mobileStep === 3 ? "" : "hidden md:block"} md:sticky md:col-start-2 md:row-span-full`}
             style={{
-              top: "calc(82px + 1.5rem)",
               scrollMarginTop: "calc(82px + 1.5rem)",
             }}
           >

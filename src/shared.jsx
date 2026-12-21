@@ -5,6 +5,27 @@ import { mergeDrafts } from "./lib/drafts.mjs";
 import { DEFAULT_HEADSHOT_FRAME, headshotFrameFromKit, headshotCropRect } from "./lib/headshot.mjs";
 export { DEFAULT_HEADSHOT_FRAME, headshotFrameFromKit, headshotCropRect };
 
+// Sticky side panel that never needs its own scrollbar. A sticky element
+// taller than the viewport pins its top and strands its bottom, so when the
+// panel is taller than the screen we shift `top` negative by the overflow:
+// the panel then rides along with the page scroll until its bottom is
+// visible, and only then sticks. One scrollbar, no nested scroll box.
+export function useStickyPanelTop(ref, offsetPx) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const update = () => {
+      const overflow = el.offsetHeight + offsetPx + 24 - window.innerHeight;
+      el.style.top = `${overflow > 0 ? offsetPx - overflow : offsetPx}px`;
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    window.addEventListener("resize", update);
+    return () => { ro.disconnect(); window.removeEventListener("resize", update); };
+  }, [ref, offsetPx]);
+}
+
 // The Web Share API is also implemented by some desktop browsers now, which
 // makes the "share instead of download" trick misfire on laptops — gate it
 // to actual phones/tablets, where a share sheet is the more reliable path.
