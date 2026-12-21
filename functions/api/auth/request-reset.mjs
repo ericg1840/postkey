@@ -2,6 +2,7 @@ import { getDb } from "../../_lib/db.mjs";
 import { createResetToken, json } from "../../_lib/auth.mjs";
 import { sendEmail, preheader, escapeHtml } from "../../_lib/email.mjs";
 import { checkRateLimit, getClientIp } from "../../_lib/rateLimit.mjs";
+import { appOrigin } from "../../_lib/origin.mjs";
 
 async function sendResetEmail(toEmail, resetUrl, env) {
   await sendEmail(
@@ -73,7 +74,7 @@ export async function onRequestPost({ request, env }) {
     WHERE id = ${user.id}
   `;
 
-  const origin = new URL(request.url).origin;
+  const origin = appOrigin(env, request);
   const resetUrl = `${origin}/?resetToken=${token}&resetEmail=${encodeURIComponent(email)}`;
 
   // A send failure gets the same generic response as everything else: an

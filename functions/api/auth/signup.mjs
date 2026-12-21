@@ -4,6 +4,7 @@ import { verifyUrl } from "../../_lib/verifyEmail.mjs";
 import { sendEmail, preheader } from "../../_lib/email.mjs";
 import { logEvent } from "../../_lib/activity.mjs";
 import { checkRateLimit, getClientIp } from "../../_lib/rateLimit.mjs";
+import { appOrigin } from "../../_lib/origin.mjs";
 import { verifyTurnstile } from "../../_lib/turnstile.mjs";
 
 // A name is never a link or an address. Turning these down keeps them off
@@ -154,7 +155,7 @@ export async function onRequestPost({ request, env }) {
   const token = createSessionToken(user.id, env);
 
   try {
-    const origin = new URL(request.url).origin;
+    const origin = appOrigin(env, request);
     await sendWelcomeEmail(user.email, verifyUrl(origin, user.email, verify.token), env);
   } catch (err) {
     // Never let a flaky email provider block or fail an otherwise-successful

@@ -2,6 +2,7 @@ import { requireAdmin } from "../../_lib/admin.mjs";
 import { createResetToken, json } from "../../_lib/auth.mjs";
 import { sendEmail, preheader, escapeHtml } from "../../_lib/email.mjs";
 import { logEvent } from "../../_lib/activity.mjs";
+import { appOrigin } from "../../_lib/origin.mjs";
 import { deleteAccount } from "../../_lib/deleteAccount.mjs";
 
 const VALID_TIERS = new Set(["free", "paid"]);
@@ -103,7 +104,7 @@ export async function onRequestPost({ request, env }) {
     await db.sql`
       UPDATE users SET reset_token_hash = ${tokenHash}, reset_token_expires = ${expires.toISOString()} WHERE id = ${userId}
     `;
-    const origin = new URL(request.url).origin;
+    const origin = appOrigin(env, request);
     const resetUrl = `${origin}/?resetToken=${token}&resetEmail=${encodeURIComponent(targetUser.email)}`;
     try {
       await sendAdminResetEmail(targetUser.email, resetUrl, env);
