@@ -64,7 +64,7 @@ function StepIndicator() {
   );
 }
 
-export function AuthScreen({ initialMode = "login", onBack }) {
+export function AuthScreen({ initialMode = "login", onBack, onPrivacy, onTerms }) {
   const { login, signup, requestPasswordReset } = useAuth();
   const [mode, setMode] = useState(initialMode); // login | signup | forgot
   const [fullName, setFullName] = useState("");
@@ -157,6 +157,15 @@ export function AuthScreen({ initialMode = "login", onBack }) {
           <button type="submit" disabled={busy} className="auth-cta">
             {busy ? "Please wait…" : mode === "signup" ? "Get Started Free" : "Log in"}
           </button>
+
+          {mode === "signup" && (
+            <p className="font-body text-xs text-center" style={{ color: AUTH.muted }}>
+              By creating an account you agree to our{" "}
+              <button type="button" onClick={onTerms} className="underline font-semibold">Terms of Service</button>
+              {" "}and{" "}
+              <button type="button" onClick={onPrivacy} className="underline font-semibold">Privacy Policy</button>.
+            </p>
+          )}
 
           {mode === "signup" && <StepIndicator />}
 
