@@ -480,6 +480,31 @@ export function archedRect(ctx, x, y, w, h) {
 // showHeadshot lets a layout that already features the agent's photo
 // elsewhere (e.g. a testimonial's reviewer photo) skip the redundant circle
 // while still keeping the required logo/name/contact info.
+// One crop rule for every headshot circle, so the face sits in the same place
+// whichever template it's drawn on: a centered square 85% of the photo's short
+// side, nudged toward the top (portraits keep the head, not the torso).
+export function headshotCropRect(img) {
+  const size = Math.min(img.width, img.height) * 0.85;
+  return { sx: (img.width - size) / 2, sy: (img.height - size) * 0.15, size };
+}
+
+// Draws the headshot clipped to a circle centered on (cx, cy). The caller
+// draws any ring afterwards.
+export function drawHeadshotCircle(ctx, img, cx, cy, d) {
+  const { sx, sy, size } = headshotCropRect(img);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, d / 2, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.clip();
+  ctx.drawImage(img, sx, sy, size, size, cx - d / 2, cy - d / 2, d, d);
+  ctx.restore();
+}
+
+// Where drawCover should focus for a headshot in a non-circular tile — the
+// same "slightly above center" the circles use.
+export const HEADSHOT_FOCUS_Y = 0.15;
+
 export function drawContactBand(ctx, w, bandY, bandH, form, headshot, logo, showHeadshot = true) {
   const isDark = form.contactBg === "black";
   ctx.fillStyle = isDark ? BLACK : WHITE;
@@ -493,18 +518,7 @@ export function drawContactBand(ctx, w, bandY, bandH, form, headshot, logo, show
   const headshotX = circleCX - circleD / 2;
 
   if (hasHeadshot) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(circleCX, circleCY, circleD / 2, 0, Math.PI * 2);
-    ctx.closePath();
-    ctx.clip();
-    const img = headshot.img;
-    const shortSide = Math.min(img.width, img.height);
-    const cropSize = shortSide * 0.82;
-    const sx = (img.width - cropSize) / 2;
-    ctx.drawImage(img, sx, 0, cropSize, cropSize, headshotX, circleCY - circleD / 2, circleD, circleD);
-    ctx.restore();
-
+    drawHeadshotCircle(ctx, headshot.img, circleCX, circleCY, circleD);
     ctx.beginPath();
     ctx.arc(circleCX, circleCY, circleD / 2, 0, Math.PI * 2);
     ctx.strokeStyle = form.accentColor;

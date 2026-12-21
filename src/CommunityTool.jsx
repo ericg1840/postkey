@@ -3,7 +3,7 @@ import { Download, Facebook, Image as ImageIcon, SlidersHorizontal, Check, Chevr
 import {
   UI, ACCENT, ERROR, BLACK, WHITE, ASPECTS, ACCENT_PRESETS, ColorSwatchPicker, SCRIPT_FONTS, scriptFontCss,
   DEFAULT_HEADSHOT_URL, DEFAULT_LOGO_URL, DEFAULT_HOUSE_URL,
-  mixWithWhite, drawCover, wrapText, roundRect, drawContactBand,
+  mixWithWhite, drawCover, wrapText, roundRect, drawContactBand, drawHeadshotCircle,
   useUploadedImage, useAgentAsset, UploadBox, PhotoReposition, TopNav, isMobileDevice,
   Accordion, PrivacyBadge, splitHeadlineLastWord, HeadlineInput, drawHouseBackdrop, useDefaultImage, firstNameOf,
   peekPostHandoff, clearPostHandoff, shareImageToFacebook,
@@ -404,17 +404,7 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
       ctx.arc(circleCX, circleCY, circleD / 2 + circleRing, 0, Math.PI * 2);
       ctx.fillStyle = WHITE;
       ctx.fill();
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(circleCX, circleCY, circleD / 2, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-      const img = circleImg;
-      const shortSide = Math.min(img.width, img.height);
-      const cropSize = shortSide * 0.82;
-      const sx = (img.width - cropSize) / 2;
-      ctx.drawImage(img, sx, 0, cropSize, cropSize, circleCX - circleD / 2, circleCY - circleD / 2, circleD, circleD);
-      ctx.restore();
+      drawHeadshotCircle(ctx, circleImg, circleCX, circleCY, circleD);
     }
 
     let starX = w / 2 - (starGap * 4) / 2;
