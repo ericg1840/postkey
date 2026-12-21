@@ -3,7 +3,19 @@ main = "worker/index.mjs"
 compatibility_date = "2024-09-23"
 compatibility_flags = ["nodejs_compat"]
 
+# The site is served from its custom domain only. Preview builds of branches
+# keep their own URLs.
+workers_dev = false
+preview_urls = true
+
+[vars]
+# Used for links in emails (see functions/_lib/origin.mjs).
+APP_ORIGIN = "https://postkeyapp.io"
+
 [assets]
 directory = "./dist"
 binding = "ASSETS"
+# Without this, a request matching a built file (including "/") is served
+# straight from assets and never gets the security headers the Worker adds.
+run_worker_first = true
 not_found_handling = "single-page-application"

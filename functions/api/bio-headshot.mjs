@@ -1,5 +1,6 @@
 import { getDb } from "../_lib/db.mjs";
 import { loadBioMeta, decodeHeadshot } from "../_lib/bioMeta.mjs";
+import { allowPublicRead } from "../_lib/rateLimit.mjs";
 
 // Serves an agent's headshot as a real image for link previews (og:image).
 // Headshots are stored as data URLs, which no scraper will accept, so this
@@ -7,12 +8,13 @@ import { loadBioMeta, decodeHeadshot } from "../_lib/bioMeta.mjs";
 // for active accounts with a public handle.
 export async function onRequestGet({ request, env }) {
   const handle = new URL(request.url).searchParams.get("handle");
-  const meta = await loadBioMeta(getDb(env), handle);
+  const db = getDb(env);
+  if (!(await allowPublicRead(db, request, "bio-headshot"))) return new Response("Too many requests", { status: 429 });
+  const meta = await loadBioMeta(db, handle);
   if (!meta) return new Response("Not found", { status: 404 });
 
-  if (/^https:\/\//i.test(meta.headshotUrl)) {
-    return Response.redirect(meta.headshotUrl, 302);
-  }
+  // Uploaded images only. Redirecting to a saved URL would make this an open
+  // redirect: anyone could point our domain at any site.
   const image = decodeHeadshot(meta.headshotUrl);
   if (!image) return new Response("Not found", { status: 404 });
 

@@ -55,6 +55,9 @@ Worker secrets/vars (`wrangler secret put NAME`):
 | `SESSION_SECRET` | yes | Signs session cookies |
 | `RESEND_API_KEY` | yes | Sends welcome, confirmation and password-reset email |
 | `RESEND_FROM_EMAIL` | no | Defaults to Resend's sandbox sender |
+| `APP_ORIGIN` | set in `wrangler.toml` | Address used for links in emails |
+| `TURNSTILE_SITE_KEY` | no | Public key of a Cloudflare Turnstile widget for the sign-up bot check |
+| `TURNSTILE_SECRET` | no | Its secret key. The check is on only when both Turnstile values are set |
 | `ALERT_EMAIL` | no | Where 500s are reported. Unset means no alerts are sent — the app is otherwise unaffected. While `RESEND_FROM_EMAIL` is unset, Resend's sandbox sender only delivers to the Resend account's own address, so use that address here |
 
 `ALERT_EMAIL` is worth setting. Without it, a broken endpoint is only visible

@@ -65,10 +65,10 @@ function LiveAuthProvider({ children }) {
     refresh().finally(() => setLoading(false));
   }, [refresh]);
 
-  const signup = async (email, password, fullName) => {
+  const signup = async (email, password, fullName, turnstileToken) => {
     const data = await api("/api/auth/signup", {
       method: "POST",
-      body: JSON.stringify({ email, password, fullName, anonId: getAnonId() }),
+      body: JSON.stringify({ email, password, fullName, turnstileToken, anonId: getAnonId() }),
     });
     await refresh();
     return data;

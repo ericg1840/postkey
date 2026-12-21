@@ -1,5 +1,6 @@
 import { requireUser } from "../../_lib/session.mjs";
 import { json } from "../../_lib/auth.mjs";
+import { hasRoomForPost, PLAN_FULL } from "../../_lib/limits.mjs";
 
 // Generic prompts, used once there's nothing of the agent's own to suggest
 // (see planSuggestions). These are suggestions, not real posts, and stay in
@@ -146,6 +147,7 @@ export async function onRequestPost({ request, env }) {
     recentListings: listingRows.map((r) => r.title),
   });
   if (picks.length === 0) return json({ posts: [] });
+  if (!(await hasRoomForPost(db, userId, picks.length))) return json({ error: PLAN_FULL }, { status: 409 });
 
   const rows = await Promise.all(picks.map((pick) => {
     if (pick.ideaId) {

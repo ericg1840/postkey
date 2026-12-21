@@ -45,5 +45,5 @@ export function decodeHeadshot(dataUrl) {
 }
 
 export function hasShareableHeadshot(url) {
-  return !!decodeHeadshot(url) || /^https:\/\//i.test(String(url || ""));
+  return !!decodeHeadshot(url);
 }
