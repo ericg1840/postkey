@@ -75,8 +75,34 @@ function isAdminPath() {
   return window.location.pathname.replace(/\/+$/, "") === "/admin";
 }
 
+// Marketing/tracking params that tools append to shared links. They carry
+// nothing the app needs, so they're dropped from the address bar on load.
+const TRACKING_PARAM = /^(_sm_|utm_)|^(fbclid|gclid|igshid|mc_eid)$/i;
+
+function stripTrackingParams() {
+  const url = new URL(window.location.href);
+  let changed = false;
+  for (const key of [...url.searchParams.keys()]) {
+    if (TRACKING_PARAM.test(key)) { url.searchParams.delete(key); changed = true; }
+  }
+  if (changed) window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+}
+
+// Short path for the planner so it can be shared as postkeyapp.io/planner.
+function isPlannerPath() {
+  return window.location.pathname.replace(/\/+$/, "") === "/planner";
+}
+
 function AppShell() {
-  const [activeTool, setActiveTool] = useState("listings");
+  const [activeTool, setActiveTool] = useState(() => (isPlannerPath() ? "calendar" : "listings"));
+  useEffect(stripTrackingParams, []);
+  // Keep the address bar tidy: the planner lives at /planner, everything else
+  // at the root (only touching those two paths, not /u/... or /admin).
+  useEffect(() => {
+    const path = window.location.pathname.replace(/\/+$/, "") || "/";
+    if (activeTool === "calendar" && path === "/") window.history.replaceState({}, "", "/planner" + window.location.search);
+    else if (activeTool !== "calendar" && path === "/planner") window.history.replaceState({}, "", "/" + window.location.search);
+  }, [activeTool]);
   const [resetParams, setResetParams] = useState(getResetParams);
   const [bioHandle] = useState(getBioHandle);
   const [authView, setAuthView] = useState(null); // null (homepage) | "login" | "signup"
