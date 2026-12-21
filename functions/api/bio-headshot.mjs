@@ -10,9 +10,8 @@ export async function onRequestGet({ request, env }) {
   const meta = await loadBioMeta(getDb(env), handle);
   if (!meta) return new Response("Not found", { status: 404 });
 
-  if (/^https:\/\//i.test(meta.headshotUrl)) {
-    return Response.redirect(meta.headshotUrl, 302);
-  }
+  // Uploaded images only. Redirecting to a saved URL would make this an open
+  // redirect: anyone could point our domain at any site.
   const image = decodeHeadshot(meta.headshotUrl);
   if (!image) return new Response("Not found", { status: 404 });
 

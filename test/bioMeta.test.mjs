@@ -22,7 +22,7 @@ describe("decodeHeadshot", () => {
   });
 
   test("https headshots are shareable too", () => {
-    assert.equal(hasShareableHeadshot("https://cdn.example/me.jpg"), true);
+    assert.equal(hasShareableHeadshot("https://cdn.example/me.jpg"), false);
     assert.equal(hasShareableHeadshot("http://cdn.example/me.jpg"), false);
     assert.equal(hasShareableHeadshot(""), false);
   });
