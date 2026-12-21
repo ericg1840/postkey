@@ -1,6 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import { AUTH } from "../auth/AuthShell.jsx";
 import { ACCENT_PRESETS, Logo } from "../shared.jsx";
+import { SUPPORT_EMAIL } from "../lib/contact.mjs";
 
 const PRIMARY = ACCENT_PRESETS[1];
 
@@ -49,13 +50,13 @@ function PrivacyBody() {
         <p>
           You can update or delete your brand kit and account information at any time from your profile settings.
           To request deletion of your account and associated data, contact us at{" "}
-          <a href="mailto:support@postkey.app" className="font-semibold" style={{ color: PRIMARY }}>support@postkey.app</a>.
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold" style={{ color: PRIMARY }}>{SUPPORT_EMAIL}</a>.
         </p>
       </Section>
       <Section title="Contact">
         <p>
           Questions about this policy? Reach out at{" "}
-          <a href="mailto:support@postkey.app" className="font-semibold" style={{ color: PRIMARY }}>support@postkey.app</a>.
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold" style={{ color: PRIMARY }}>{SUPPORT_EMAIL}</a>.
         </p>
       </Section>
     </>
@@ -99,7 +100,7 @@ function TermsBody() {
       <Section title="Contact">
         <p>
           Questions about these terms? Reach out at{" "}
-          <a href="mailto:support@postkey.app" className="font-semibold" style={{ color: PRIMARY }}>support@postkey.app</a>.
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold" style={{ color: PRIMARY }}>{SUPPORT_EMAIL}</a>.
         </p>
       </Section>
     </>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronDown, Mail } from "lucide-react";
 import { UI, TopNav } from "./shared.jsx";
 import { useAuth } from "./auth/AuthContext.jsx";
+import { SUPPORT_EMAIL } from "./lib/contact.mjs";
 
 function FaqItem({ question, children, defaultOpen = false }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -155,7 +156,7 @@ export function HelpPage({ onSwitchTool, onGoHome }) {
             <p className="font-body text-sm font-semibold" style={{ color: UI.ink }}>Still stuck?</p>
             <p className="font-body text-xs mt-0.5" style={{ color: UI.inkSoft }}>
               Email us at{" "}
-              <a href="mailto:support@postkey.app" className="font-semibold underline" style={{ color: UI.ink }}>support@postkey.app</a>{" "}
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold underline" style={{ color: UI.ink }}>{SUPPORT_EMAIL}</a>{" "}
               and we'll help you out.
             </p>
           </div>
