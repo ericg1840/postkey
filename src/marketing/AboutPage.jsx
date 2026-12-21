@@ -253,7 +253,7 @@ export function AboutPage({ onBack, onGetStarted, onLogIn }) {
               </button>
               <div className="flex items-center justify-center lg:justify-start gap-x-5 gap-y-1.5 mt-4 flex-wrap">
                 <span className="font-body text-xs flex items-center gap-1.5" style={{ color: "rgba(255,255,255,0.55)" }}>
-                  <Check size={13} /> Free to start
+                  <Check size={13} /> Free during early access
                 </span>
                 <span className="font-body text-xs flex items-center gap-1.5" style={{ color: "rgba(255,255,255,0.55)" }}>
                   <Check size={13} /> No credit card required
