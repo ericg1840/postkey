@@ -446,11 +446,12 @@ function formatPlannedDate(dateKey) {
 // they're left out of this list entirely rather than mixed in.
 function PlannedPostsSection() {
   const [entries, setEntries] = useState([]);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     api("/api/content/posts")
       .then((data) => setEntries((data.posts || []).filter((p) => p.status === "confirmed")))
-      .catch(() => {});
+      .catch((err) => setError(err.message || "Couldn't load your planned posts."));
   }, []);
 
   const plannedPosts = [...entries].sort((a, b) => a.date.localeCompare(b.date));
@@ -461,8 +462,9 @@ function PlannedPostsSection() {
     const post = next.find((e) => e.id === id);
     try {
       await api(`/api/content/posts?id=${id}`, { method: "PATCH", body: JSON.stringify({ posted: post.posted }) });
-    } catch {
+    } catch (err) {
       setEntries(entries);
+      setError(err.message || "Couldn't update that post.");
     }
   };
 
@@ -471,14 +473,27 @@ function PlannedPostsSection() {
     setEntries(entries.filter((e) => e.id !== id));
     try {
       await api(`/api/content/posts?id=${id}`, { method: "DELETE" });
-    } catch {
+    } catch (err) {
       setEntries(prev);
+      setError(err.message || "Couldn't delete that post.");
     }
   };
+
+  // A failed save used to just put the row back with no explanation, which
+  // read as "the button does nothing". Say what went wrong instead.
+  const errorBanner = error && (
+    <div role="alert" className="flex items-start gap-2 rounded-lg p-3 mb-4 font-body text-sm" style={{ background: mixWithWhite("#C0392B", 0.9), color: "#C0392B" }}>
+      <span className="flex-1">{error}</span>
+      <button onClick={() => setError("")} className="press-fx flex items-center justify-center flex-shrink-0" style={{ width: 44, height: 44, margin: "-12px -12px -12px 0" }} aria-label="Dismiss error">
+        <X size={14} />
+      </button>
+    </div>
+  );
 
   if (plannedPosts.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center text-center py-16">
+        {errorBanner}
         <CalendarClock size={28} style={{ color: UI.inkSoft }} />
         <p className="font-body text-sm mt-3" style={{ color: UI.inkSoft }}>
           Posts you plan with a date on the Content Calendar will show up here.
@@ -489,6 +504,7 @@ function PlannedPostsSection() {
 
   return (
     <div>
+      {errorBanner}
       <p className="font-body text-xs mb-5" style={{ color: UI.inkSoft }}>
         Every post you've scheduled on the Content Calendar, earliest first.
       </p>
