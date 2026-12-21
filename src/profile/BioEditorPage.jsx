@@ -598,7 +598,7 @@ export function BioEditorPage({ onSwitchTool, onGoHome }) {
             </div>
 
             {/* ---------------- LIVE PREVIEW ---------------- */}
-            <div className="lg:sticky lg:top-[calc(82px+1.5rem)]">
+            <div>
               <div className="flex items-center justify-between mb-3">
                 <p className="font-mono text-xs tracking-[0.1em] uppercase" style={{ color: UI.inkSoft }}>Live preview</p>
                 <div className="flex items-center gap-1 p-1 rounded-full" style={{ background: UI.stone, border: `2px solid ${UI.ink}` }}>
@@ -632,10 +632,10 @@ export function BioEditorPage({ onSwitchTool, onGoHome }) {
                     className="relative rounded-[2.6rem] p-[7px] shadow-2xl"
                     style={{ background: "#1A1D22", boxShadow: "0 0 0 2px #3A3F47, 0 20px 40px rgba(0,0,0,.25)" }}
                   >
-                    <div className="relative rounded-[2.1rem] overflow-hidden" style={{ background: TOKENS.page, height: 500 }}>
+                    <div className="relative rounded-[2.1rem] overflow-hidden" style={{ background: TOKENS.page, minHeight: 500 }}>
                       {/* dynamic island */}
                       <div className="absolute left-1/2 -translate-x-1/2 rounded-full z-10" style={{ top: 8, width: 78, height: 22, background: "#000" }} />
-                      <div className="h-full overflow-y-auto flex" style={{ paddingTop: 34, scrollbarWidth: "none" }}>
+                      <div className="flex" style={{ paddingTop: 34, minHeight: 500 }}>
                         <PreviewContent {...{ name, headshotUrl: brandKit?.headshotUrl, links, handle: savedHandle, ...profile, ...previewExtras }} />
                       </div>
                       {/* home indicator */}

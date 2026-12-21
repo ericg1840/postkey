@@ -142,11 +142,48 @@ export function withSecurityHeaders(response) {
 // straight through.
 const SHARE_URL_TAGS = ['meta[property="og:image"]', 'meta[name="twitter:image"]', 'meta[property="og:url"]'];
 
+export function canonicalPath(pathname) {
+  return pathname.replace(/\/+$/, "") || "/";
+}
+
+// Paths that belong to the app or the API, not to anything a search engine
+// should list. robots.txt asks crawlers to stay out; X-Robots-Tag also keeps
+// them out of the index if something links to one.
+const NOINDEX = /^\/(api|admin)(\/|$)/;
+
+export function robotsTxt(origin) {
+  return ["User-agent: *", "Allow: /", "Disallow: /api/", "Disallow: /admin", "", `Sitemap: ${origin}/sitemap.xml`, ""].join("\n");
+}
+
+const xmlEscape = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+export function sitemapXml(origin, handles) {
+  const urls = ["/", ...handles.map((h) => `/u/${encodeURIComponent(h)}`)];
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`
+    + urls.map((u) => `  <url><loc>${xmlEscape(origin + u)}</loc></url>`).join("\n")
+    + "\n</urlset>\n";
+}
+
+export async function loadSitemapHandles(db) {
+  const rows = await db.sql`
+    SELECT k.bio_handle FROM brand_kits k
+      JOIN users u ON u.id = k.user_id
+     WHERE k.bio_handle IS NOT NULL AND u.account_status = 'active'
+     ORDER BY k.bio_handle LIMIT 5000
+  `;
+  return rows.map((r) => r.bio_handle);
+}
+
 export function absolutizeShareTags(response, request) {
   const type = response.headers.get("content-type") || "";
   if (!type.includes("text/html") || typeof HTMLRewriter === "undefined") return response;
   const url = new URL(request.url);
   const rewriter = new HTMLRewriter();
+  // The canonical URL: this origin + path, no query string (reset/verify
+  // tokens) and no trailing slash, so /u/jane and /u/jane/ are one page.
+  rewriter.on('link[rel="canonical"]', {
+    element(el) { el.setAttribute("href", `${url.origin}${canonicalPath(url.pathname)}`); },
+  });
   for (const selector of SHARE_URL_TAGS) {
     rewriter.on(selector, {
       element(el) {
@@ -211,7 +248,9 @@ export default {
       const handler = route[request.method];
       if (!handler) return withSecurityHeaders(new Response("Method not allowed", { status: 405 }));
       try {
-        return withSecurityHeaders(await handler({ request, env, ctx }));
+        const res = withSecurityHeaders(await handler({ request, env, ctx }));
+        res.headers.set("X-Robots-Tag", "noindex, nofollow");
+        return res;
       } catch (err) {
         // An uncaught error here would otherwise surface as Cloudflare's
         // generic "Worker threw exception" HTML page (error 1101) — useless
@@ -237,10 +276,29 @@ export default {
         ));
       }
     }
+    if (pathname === "/robots.txt" && request.method === "GET") {
+      return withSecurityHeaders(new Response(robotsTxt(new URL(request.url).origin), {
+        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" },
+      }));
+    }
+    if (pathname === "/sitemap.xml" && request.method === "GET") {
+      let handles = [];
+      try {
+        handles = await loadSitemapHandles(getDb(env));
+      } catch (err) {
+        // Still serve the homepage entry rather than failing the crawl.
+        console.error("Sitemap handle lookup failed", err);
+      }
+      return withSecurityHeaders(new Response(sitemapXml(new URL(request.url).origin, handles), {
+        headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" },
+      }));
+    }
     // Not an API route — serve the built static site (index.html fallback
     // for client-side routing is handled by the `not_found_handling` setting
     // on the assets binding in wrangler.toml).
     const response = await rewriteBioPage(await env.ASSETS.fetch(request), request, env);
-    return withSecurityHeaders(absolutizeShareTags(response, request));
+    const out = withSecurityHeaders(absolutizeShareTags(response, request));
+    if (NOINDEX.test(pathname)) out.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return out;
   },
 };
