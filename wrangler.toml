@@ -15,4 +15,7 @@ APP_ORIGIN = "https://postkeyapp.io"
 [assets]
 directory = "./dist"
 binding = "ASSETS"
+# Without this, a request matching a built file (including "/") is served
+# straight from assets and never gets the security headers the Worker adds.
+run_worker_first = true
 not_found_handling = "single-page-application"
