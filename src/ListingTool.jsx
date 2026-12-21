@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, lazy, Suspense } from "react";
 import {
   Download, Facebook, Image as ImageIcon, ChevronDown,
   HandCoins, Home, DoorOpen, Tag, Handshake, Calendar, Lightbulb, Check, Sparkles,
@@ -18,6 +18,31 @@ import { LISTING_TIPS } from "./lib/tips.mjs";
 import { useAuth, api } from "./auth/AuthContext.jsx";
 import { parsePlannedListing, exampleFieldsInUse } from "./lib/listingPost.mjs";
 import { postFileBase } from "./lib/localPost.mjs";
+
+// The Open House Kit (flyer + sign-in sheet PDFs) loads only when opened,
+// so its PDF library never weighs on the Listing tool itself.
+const OpenHouseKit = lazy(() => import("./openHouse/OpenHouseKit.jsx"));
+
+// Listing and agent fields the kit prints. Any still on the Listing tool's
+// example values are blanked, so a flyer never goes out with a sample
+// address or a placeholder name on it.
+const KIT_FIELDS = ["address", "price", "sqft", "highlight", "agentName", "agentPhone", "agentEmail", "brokerageName", "officePhone"];
+const KIT_FIELD_LABELS = { address: "address", price: "price", agentName: "your name", agentPhone: "phone", agentEmail: "email", brokerageName: "brokerage", officePhone: "office phone" };
+// "4 beds" is as likely to be real as an example, so these only count as
+// example values while the address still is one too. (Square footage is
+// in KIT_FIELDS: most layouts never show its field, and the example
+// "3,028" is specific enough to spot on its own.)
+const KIT_SIZE_FIELDS = ["beds", "baths"];
+
+function openHouseKitListing(form) {
+  const isExample = (k) => exampleFieldsInUse(form, DEFAULTS, [k]).length > 0;
+  const exampleAddress = isExample("address");
+  const listing = Object.fromEntries(KIT_FIELDS.map((k) => [k, isExample(k) ? "" : String(form[k] || "").trim()]));
+  for (const k of KIT_SIZE_FIELDS) listing[k] = exampleAddress && isExample(k) ? "" : String(form[k] || "").trim();
+  // Sq ft isn't listed: the kit has its own field for it.
+  const missing = KIT_FIELDS.filter((k) => k !== "sqft" && isExample(k)).map((k) => KIT_FIELD_LABELS[k] || k);
+  return { listing, missing };
+}
 
 // The four visual Styles, rendered as live thumbnail previews in "Choose
 // your look" so people pick with their eyes instead of reading captions.
@@ -1685,6 +1710,8 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
   const thumbRefs = useRef({});
 
   const [showSocialSetPreview, setShowSocialSetPreview] = useState(false);
+  const [showOpenHouseKit, setShowOpenHouseKit] = useState(false);
+  const closeOpenHouseKit = useCallback(() => setShowOpenHouseKit(false), []);
 
   // On phones, only one step's content is visible at a time (see the
   // `mobileStep === N ? … : "hidden"` panels below) so getting from "Post
@@ -2449,6 +2476,27 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
                 </div>
               </div>
             </div>
+
+            {/* OPEN HOUSE KIT — print pieces for this listing, same column */}
+            <div className={`${mobileStep === 3 ? "" : "hidden"} md:block mt-4 rounded-2xl border p-5`} style={{ background: UI.card, borderColor: UI.line }}>
+              <div className="flex items-start gap-3">
+                <span className="flex items-center justify-center rounded-full flex-shrink-0" style={{ width: 36, height: 36, background: mixWithWhite(TEMPLATES.open_house.color, 0.85), color: TEMPLATES.open_house.color }}>
+                  <DoorOpen size={18} />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="font-body text-base font-semibold" style={{ color: UI.ink }}>Open House Kit</h3>
+                  <p className="font-body text-xs mt-1" style={{ color: UI.inkSoft }}>A printable flyer and sign-in sheet for this listing, with your branding.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowOpenHouseKit(true)}
+                className="press-fx w-full mt-3 rounded-lg font-body font-bold text-sm flex items-center justify-center gap-2 transition hover:opacity-90"
+                style={{ minHeight: 44, background: WHITE, color: UI.ink, border: `2.5px solid ${UI.ink}`, boxShadow: `3px 3px 0 ${UI.ink}` }}
+              >
+                <DoorOpen size={16} /> Open House Kit
+              </button>
+            </div>
           </div>
 
         <div className="flex items-start gap-3 mt-6 p-4 rounded-xl md:col-start-1" style={{ background: UI.stone, border: `2px solid ${UI.ink}` }}>
@@ -2466,6 +2514,19 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
         </div>
         </div>
       </main>
+
+      {showOpenHouseKit && (
+        <Suspense fallback={null}>
+          <OpenHouseKit
+            {...openHouseKitListing(form)}
+            photos={[photo, photo2, photo3]}
+            headshot={headshot}
+            logo={logo}
+            accentColor={brandKit?.accentColor || ""}
+            onClose={closeOpenHouseKit}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
