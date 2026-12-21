@@ -1,5 +1,6 @@
 import { requireUser } from "../_lib/session.mjs";
 import { json } from "../_lib/auth.mjs";
+import { checkRateLimit } from "../_lib/rateLimit.mjs";
 
 // Server-side fetch + parse of a Zillow listing page so the link-in-bio
 // editor can show a live address/price/beds/baths without the agent typing
@@ -127,6 +128,12 @@ export async function onRequestPost({ request, env }) {
   const body = await request.json().catch(() => null);
   const url = body?.url?.trim();
   if (!url || !isZillowUrl(url)) return json({ error: "Enter a valid zillow.com listing URL." }, { status: 400 });
+
+  // Each call makes this Worker fetch and parse a page, and too many would get
+  // us blocked by Zillow for everyone.
+  if (!(await checkRateLimit(db, `zillow:user:${userId}`, { max: 30, windowMinutes: 60 }))) {
+    return json({ error: "That's a lot of lookups. Try again later, or enter the details manually." }, { status: 429 });
+  }
 
   let res;
   try {
