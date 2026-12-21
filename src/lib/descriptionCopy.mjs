@@ -457,27 +457,119 @@ const FB_INTROS = {
   warm: [
     (f, place) => `Charming living awaits at ${f.address}${place ? ` in ${place}` : ""}!`,
     (_f, place) => `Your next chapter starts here${place ? `, tucked into ${place}` : ""}!`,
+    (f, place) => `Come home to ${f.address}${place ? ` in ${place}` : ""}!`,
+    (f, place) => `Say hello to ${f.address}${place ? ` in ${place}` : ""}!`,
+    (_f, place) => `Looking for a place that feels like home${place ? ` in ${place}` : ""}? Look no further!`,
+    (f, place) => `Fresh on the market: ${f.address}${place ? ` in ${place}` : ""}!`,
+    (f, place) => `Room to settle in and make it yours at ${f.address}${place ? ` in ${place}` : ""}!`,
+    (f, place) => `Doors are open at ${f.address}${place ? ` in ${place}` : ""}!`,
   ],
   luxury: [
     (f, place) => `An extraordinary opportunity awaits at ${f.address}${place ? ` in ${place}` : ""}.`,
     (f, place) => `Discover refined living at ${f.address}${place ? ` in ${place}` : ""}.`,
+    (f, place) => `Presenting ${f.address}${place ? ` in ${place}` : ""}, an exceptional residence.`,
+    (f, place) => `Elegance meets comfort at ${f.address}${place ? ` in ${place}` : ""}.`,
+    (f, place) => `A distinguished address: ${f.address}${place ? ` in ${place}` : ""}.`,
+    (f, place) => `Experience elevated living at ${f.address}${place ? ` in ${place}` : ""}.`,
+    (f, place) => `Now offering ${f.address}${place ? ` in ${place}` : ""}, a residence of distinction.`,
+    (f, place) => `Exceptional design and finishes at ${f.address}${place ? ` in ${place}` : ""}.`,
   ],
   modern: [
     (f, place) => `Clean lines and easy living at ${f.address}${place ? ` in ${place}` : ""}.`,
     (f, place) => `Introducing ${f.address}${place ? ` in ${place}` : ""}.`,
+    (f, place) => `Fresh, bright and ready: ${f.address}${place ? ` in ${place}` : ""}.`,
+    (f, place) => `Just listed: ${f.address}${place ? ` in ${place}` : ""}.`,
+    (f, place) => `Smart layout, easy living at ${f.address}${place ? ` in ${place}` : ""}.`,
+    (f, place) => `Take a look at ${f.address}${place ? ` in ${place}` : ""}.`,
+    (f, place) => `Light, space and style at ${f.address}${place ? ` in ${place}` : ""}.`,
+    (f, place) => `New to the market: ${f.address}${place ? ` in ${place}` : ""}.`,
   ],
   straightforward: [
     (f, place) => `Now available: ${f.address}${place ? ` in ${place}` : ""}.`,
     (f, place) => `${f.address} is now on the market${place ? ` in ${place}` : ""}.`,
+    (f, place) => `For sale: ${f.address}${place ? ` in ${place}` : ""}.`,
+    (f, place) => `New listing at ${f.address}${place ? ` in ${place}` : ""}.`,
+    (f, place) => `Here are the details on ${f.address}${place ? ` in ${place}` : ""}.`,
+    (f, place) => `Just listed at ${f.address}${place ? ` in ${place}` : ""}.`,
+    (f, place) => `On the market: ${f.address}${place ? ` in ${place}` : ""}.`,
+    (f, place) => `Take a look at ${f.address}${place ? ` in ${place}` : ""}.`,
   ],
 };
 
 const FB_CLOSERS = {
-  warm: ["Peaceful setting + convenient location = the best of both worlds!", "This one has it all — come see for yourself!"],
-  luxury: ["A rare opportunity in an unbeatable location.", "Where elegance meets everyday convenience."],
-  modern: ["Style, comfort, and location — all in one place.", "Everything you need, right where you want it."],
-  straightforward: ["A great location with everything nearby.", "Convenient location, move-in ready."],
+  warm: [
+    "Peaceful setting + convenient location = the best of both worlds!",
+    "This one has it all — come see for yourself!",
+    "Homes like this don't come around often!",
+    "Come see why this one feels so special!",
+    "Great space, great spot — come take a look!",
+    "Pictures are nice, but this one is better in person!",
+    "A comfortable place to call your own!",
+    "Come take a look and picture yourself here!",
+  ],
+  luxury: [
+    "A rare opportunity in an unbeatable location.",
+    "Where elegance meets everyday convenience.",
+    "Refined details throughout, in a setting to match.",
+    "An exceptional residence, offered with distinction.",
+    "Luxury, location and lifestyle in one address.",
+    "Opportunities like this are seldom available.",
+    "A residence to be seen in person.",
+    "Quality and character at every turn.",
+  ],
+  modern: [
+    "Style, comfort, and location — all in one place.",
+    "Everything you need, right where you want it.",
+    "Simple, stylish and ready for you.",
+    "Great layout, great location.",
+    "Easy living, thoughtfully designed.",
+    "A fresh take on everyday living.",
+    "Bright, open and ready for its next owner.",
+    "Space to live, work and relax.",
+  ],
+  straightforward: [
+    "A great location with everything nearby.",
+    "Convenient location, move-in ready.",
+    "Full details and photos available on request.",
+    "Showings are available — reach out for details.",
+    "Solid home, good location.",
+    "Everything you need to know is above.",
+    "Details are listed above — ask for more.",
+    "Ready for its next owner.",
+  ],
 };
+
+// Different phrasings of the header and the "highlights" label, plus the
+// generic hashtags, so two posts for the same house don't look identical.
+const FB_HEADERS = [
+  (a) => `🏡✨ Welcome to ${a}! ✨🏡`,
+  (a) => `🔑 Just listed: ${a}! 🔑`,
+  (a) => `🏠 Now on the market: ${a} 🏠`,
+  (a) => `✨ Introducing ${a}! ✨`,
+  (a) => `📣 New listing alert: ${a}! 📣`,
+  (a) => `🌟 Take a look at ${a}! 🌟`,
+];
+
+const FB_HIGHLIGHT_LABELS = [
+  "🌟 Property Highlights:",
+  "✅ What you'll love:",
+  "🔍 Take a closer look:",
+  "📋 Home details:",
+  "🌟 Features at a glance:",
+];
+
+const FB_HASHTAGS = [
+  "#JustListed", "#NewListing", "#RealEstate", "#DreamHome", "#HouseHunting",
+  "#HomeForSale", "#HomeSweetHome", "#HouseTour", "#ForSale", "#RealtorLife",
+  "#HomeBuying", "#NewHome",
+];
+
+// Each pool steps through the variant with its own stride so the intro,
+// closer, header and label don't all change in lockstep — shuffling gives
+// new combinations, not the same few repeating.
+function fbPick(pool, variant, stride, offset = 0) {
+  return pool[(variant * stride + offset) % pool.length];
+}
 
 // Cycled across the free-text feature/exterior lines so a long list doesn't
 // repeat the same emoji bullet after bullet.
@@ -489,11 +581,16 @@ export function buildFacebookPost(rawForm, variant) {
   const tone = TONES.includes(form.tone) ? form.tone : "warm";
   const place = addressNamesPlace(form.address, form.neighborhood) ? "" : form.neighborhood;
 
-  const lines = [`🏡✨ Welcome to ${form.address}! ✨🏡`, ""];
+  const lines = [fbPick(FB_HEADERS, variant, 1)(form.address), ""];
 
-  const intro = pick(FB_INTROS[tone], variant)(form, place);
+  const intro = fbPick(FB_INTROS[tone], variant, 1)(form, place);
   lines.push(form.schoolDistrict ? `${intro.replace(/[!.]\s*$/, "")}, located within the ${form.schoolDistrict}! 🌳` : `${intro} 🌳`);
-  lines.push("", "🌟 Property Highlights:", "");
+  const footer = [];
+  if (form.neighborhood) footer.push(`📍 ${form.neighborhood}`);
+  if (form.schoolDistrict) footer.push(`🏫 ${form.schoolDistrict}`);
+  if (form.lotSize) footer.push(`🏡 ${formatLotSize(form.lotSize)}`);
+  else if (form.sqft) footer.push(`🏡 ${form.sqft} sq ft`);
+  if (form.price) footer.push(`💰 Offered at ${form.price}`);
 
   const bullets = [];
   if (form.highlight) bullets.push(`✨ ${capFirst(form.highlight)}`);
@@ -507,26 +604,25 @@ export function buildFacebookPost(rawForm, variant) {
   if (form.amenities) bullets.push(`🏊 ${capFirst(form.amenities)}`);
   if (form.updates) bullets.push(`🔧 Recent updates: ${form.updates}`);
   if (form.conditionNote) bullets.push(`ℹ️ ${capFirst(form.conditionNote)}`);
+
+  // One variant in three leads with the location/price facts and puts the
+  // closer after the highlights; the rest keep highlights first.
+  const factsFirst = variant % 3 === 1 && footer.length > 0;
+  if (factsFirst) lines.push("", ...footer);
   // No "* " in front: Facebook doesn't render markdown, so it showed as a
   // literal asterisk. The emoji is the bullet.
-  lines.push(...bullets);
-
-  lines.push("", `🌳 ${pick(FB_CLOSERS[tone], variant)}`, "");
-
-  const footer = [];
-  if (form.neighborhood) footer.push(`📍 ${form.neighborhood}`);
-  if (form.schoolDistrict) footer.push(`🏫 ${form.schoolDistrict}`);
-  if (form.lotSize) footer.push(`🏡 ${formatLotSize(form.lotSize)}`);
-  else if (form.sqft) footer.push(`🏡 ${form.sqft} sq ft`);
-  if (form.price) footer.push(`💰 Offered at ${form.price}`);
-  if (footer.length) lines.push(...footer, "");
+  lines.push("", fbPick(FB_HIGHLIGHT_LABELS, variant, 3, 1), "", ...bullets);
+  lines.push("", `🌳 ${fbPick(FB_CLOSERS[tone], variant, 3, 1)}`, "");
+  if (!factsFirst && footer.length) lines.push(...footer, "");
 
   lines.push(`📲 ${form.cta || pick(CLOSINGS[tone], variant)}`, "");
 
   const placeTag = slugifyTag(form.neighborhood);
+  // Five generic tags, starting at a different spot in the pool each variant.
+  const generic = Array.from({ length: 5 }, (_, i) => FB_HASHTAGS[(variant * 5 + i) % FB_HASHTAGS.length]);
   const hashtags = [...new Set([
     ...(placeTag ? [`#${placeTag}`, `#${placeTag}RealEstate`] : []),
-    "#JustListed", "#NewListing", "#RealEstate", "#DreamHome", "#HouseHunting",
+    ...generic,
   ])];
   lines.push(hashtags.join(" "));
 
