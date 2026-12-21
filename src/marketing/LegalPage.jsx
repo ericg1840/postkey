@@ -16,41 +16,68 @@ function Section({ title, children }) {
   );
 }
 
-const EFFECTIVE_DATE = "August 31, 2026";
+const PRIVACY_DATE = "December 21, 2026";
+const TERMS_DATE = "August 31, 2026";
 
 function PrivacyBody() {
   return (
     <>
       <Section title="What we collect">
         <p>
-          When you create a PostKey account, we collect the information you give us directly — your name, email
-          address, brokerage details, and the brand kit assets (logo, colors, fonts, headshot, and contact info)
-          you upload to personalize your posts.
+          <strong>What you give us:</strong> your name, email address and password (we store only a salted hash of
+          it), your brand kit (contact details, license number, brokerage, headshot, logo, colors and fonts), your
+          public bio page, your planner entries and saved drafts, and anything you type into a post or caption,
+          which can include names or quotes from your clients.
         </p>
         <p>
-          Listing and client photos you use inside the design tools are processed on your device and are not
-          uploaded to our servers unless you explicitly save or export a post.
+          <strong>Your posts:</strong> photos are edited on your device. When you download or share a post, we also
+          save a copy of the finished image, including its photos, to your Post Library.
+        </p>
+        <p>
+          <strong>Collected automatically:</strong> your IP address (used to limit abuse), a log of account activity
+          such as sign-ins and saved posts, visits to public bio pages, and, on our marketing pages, the page
+          viewed, the referring site and a random visitor ID kept in your browser.
+        </p>
+      </Section>
+      <Section title="Cookies and browser storage">
+        <p>
+          We set one cookie to keep you signed in, for up to 30 days. We also keep drafts, preferences and the
+          visitor ID in your browser's storage. We don't use advertising cookies.
         </p>
       </Section>
       <Section title="How we use it">
         <p>
-          We use your information to operate your account, generate the posts and content you request, and
-          communicate with you about your account (like password resets or product updates). We do not sell your
-          personal information.
+          We use your information to run your account, make the content you ask for, keep the service secure,
+          understand which features are used, and email you about your account. We do not sell your personal
+          information.
         </p>
       </Section>
-      <Section title="Sharing">
+      <Section title="What's public">
         <p>
-          We share data only with service providers who help us run PostKey (such as hosting and email delivery),
-          and only to the extent needed to provide the service. We do not share your data with third parties for
-          their own marketing purposes.
+          If you publish a bio page, anyone with the link can see what's on it. Your phone, email and license
+          number appear only if you turn them on.
         </p>
       </Section>
-      <Section title="Your choices">
+      <Section title="Services we use">
+        <p>We share data only as needed to run PostKey:</p>
+        <ul className="list-disc pl-5 space-y-1">
+          <li>Cloudflare hosts the site and may check that sign-ups come from a person (Turnstile).</li>
+          <li>Neon stores our database.</li>
+          <li>Resend delivers our email, including error reports sent to us.</li>
+          <li>Google Fonts serves our fonts, so Google receives your IP address when a page loads.</li>
+          <li>
+            Zillow: when you paste a listing link, we fetch that page. Listing photos may then load from Zillow in
+            visitors' browsers.
+          </li>
+        </ul>
+        <p>We do not share your data with third parties for their own marketing.</p>
+      </Section>
+      <Section title="Keeping and deleting data">
         <p>
-          You can update or delete your brand kit and account information at any time from your profile settings.
-          To request deletion of your account and associated data, contact us at{" "}
-          <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold" style={{ color: PRIMARY }}>{SUPPORT_EMAIL}</a>.
+          We keep your data while your account is open. You can edit your brand kit and delete saved posts, drafts
+          and planner entries yourself. To delete your account, email us at{" "}
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold" style={{ color: PRIMARY }}>{SUPPORT_EMAIL}</a>. Deleting it removes your content and strips identifying details from our activity log. Backup copies
+          expire on their own schedule.
         </p>
       </Section>
       <Section title="Contact">
@@ -127,7 +154,7 @@ export function LegalPage({ variant, onBack }) {
 
       <main className="max-w-2xl mx-auto px-6 pt-6 pb-20">
         <h1 className="font-display font-bold" style={{ color: AUTH.ink, fontSize: "2rem" }}>{title}</h1>
-        <p className="font-body text-xs mt-2" style={{ color: AUTH.muted }}>Effective {EFFECTIVE_DATE}</p>
+        <p className="font-body text-xs mt-2" style={{ color: AUTH.muted }}>Effective {isPrivacy ? PRIVACY_DATE : TERMS_DATE}</p>
         {isPrivacy ? <PrivacyBody /> : <TermsBody />}
       </main>
 
