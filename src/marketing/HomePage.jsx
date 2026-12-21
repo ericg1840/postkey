@@ -699,6 +699,10 @@ export function HomePage({ onGetStarted, onLogIn, onAbout, onPrivacy, onTerms })
               <a href={`mailto:${SUPPORT_EMAIL}`} className="inline-flex items-center hover:underline" style={footLink}>Contact & Support</a>
             </div>
           </div>
+          {/* Written out as well: a mailto link does nothing on a computer with no mail app set up. */}
+          <p className="sm:text-right" style={{ color: A.muted, fontSize: "0.75rem" }}>
+            Contact us: <a href={`mailto:${SUPPORT_EMAIL}`} className="inline-block py-2 hover:underline">{SUPPORT_EMAIL}</a>
+          </p>
         </div>
       </footer>
     </div>
