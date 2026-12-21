@@ -60,3 +60,23 @@ describe("absolutizeShareTags", () => {
     assert.equal(absolutizeShareTags(html, new Request("https://postkey.example/")), html);
   });
 });
+
+import { canonicalPath, robotsTxt, sitemapXml } from "../worker/index.mjs";
+
+describe("SEO helpers", () => {
+  test("canonicalPath strips trailing slashes", () => {
+    assert.equal(canonicalPath("/u/jane/"), "/u/jane");
+    assert.equal(canonicalPath("/"), "/");
+  });
+  test("robots.txt blocks api/admin and points to the sitemap", () => {
+    const t = robotsTxt("https://x.example");
+    assert.match(t, /Disallow: \/api\//);
+    assert.match(t, /Sitemap: https:\/\/x\.example\/sitemap\.xml/);
+  });
+  test("sitemap lists home and escaped handles", () => {
+    const x = sitemapXml("https://x.example", ["jane", "a&b"]);
+    assert.match(x, /<loc>https:\/\/x\.example\/<\/loc>/);
+    assert.match(x, /\/u\/jane</);
+    assert.match(x, /a%26b/);
+  });
+});
