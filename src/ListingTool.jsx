@@ -12,8 +12,9 @@ import {
   peekPostHandoff, clearPostHandoff, shareImageToFacebook,
   peekDraftHandoff, clearDraftHandoff, loadPostDrafts, SaveForLaterButton,
   canvasToPngBlob, canvasThumbDataUrl, downloadBlob, canvasBlockedMessage, THUMB_ASPECTS,
-  makeFieldUpdater,
+  makeFieldUpdater, RotatingTip,
 } from "./shared.jsx";
+import { LISTING_TIPS } from "./lib/tips.mjs";
 import { useAuth, api } from "./auth/AuthContext.jsx";
 import { parsePlannedListing, exampleFieldsInUse } from "./lib/listingPost.mjs";
 import { postFileBase } from "./lib/localPost.mjs";
@@ -1908,6 +1909,9 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
         <div className={mobileStep === 1 ? "mb-3 sm:mb-6" : "hidden md:block md:mb-6"}>
           <h1 className="font-display font-bold" style={{ color: UI.ink, fontSize: "1.85rem" }}>Create a Post</h1>
           <p className="font-body text-sm mt-1 hidden sm:block" style={{ color: UI.inkSoft }}>Your photos. Your brand. Done.</p>
+        </div>
+        <div className={mobileStep === 1 ? "" : "hidden md:block"}>
+          <RotatingTip tips={LISTING_TIPS} storageKey="postkey.tip.listings" />
         </div>
 
 

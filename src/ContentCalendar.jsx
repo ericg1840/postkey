@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef, useSyncExternalStore } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Sparkles, Info, X, Pencil, Trash2, PartyPopper, Repeat, Circle, CheckCircle2, Check } from "lucide-react";
-import { UI, ACCENT, WHITE, mixWithWhite, TopNav, writePostHandoff } from "./shared.jsx";
+import { UI, ACCENT, WHITE, mixWithWhite, TopNav, writePostHandoff, RotatingTip } from "./shared.jsx";
+import { PLANNER_TIPS } from "./lib/tips.mjs";
 import { holidaysByDate, upcomingHolidays } from "./lib/holidays.mjs";
 import { groupAgendaDays, formatDateRange, monthWeeks, weekIndexOf } from "./lib/planner.mjs";
 import { useAuth, api } from "./auth/AuthContext.jsx";
@@ -507,6 +508,8 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
             Plan your content and stay consistent — publishing still happens on your social platforms.
           </p>
         </div>
+
+        <RotatingTip tips={PLANNER_TIPS} storageKey="postkey.tip.planner" />
 
         <div className="flex items-center justify-center gap-2 mb-4 sm:mb-6">
           <button type="button" onClick={() => goToMonth(addMonths(focusMonth, -1))} className="press-fx flex items-center justify-center rounded-lg" style={{ border: `2px solid ${UI.ink}`, width: 44, height: 44 }} aria-label="Previous month">
