@@ -5,8 +5,9 @@ import { api } from "../auth/AuthContext.jsx";
 import {
   DESCRIPTION_WORD_LIMIT, SIGN_IN_PRIVACY_NOTE, countWords, defaultDescription, defaultFooter,
   statsLine, formatOpenHouseDate, formatTimeRange, kitAccent, fileSlug,
+  FLYER_TEMPLATES, DEFAULT_FLYER_TEMPLATE, displayWebsite,
 } from "../lib/openHouse.mjs";
-import { layoutFlyer, layoutSignIn } from "../lib/openHouseLayout.mjs";
+import { layoutFlyer, layoutFlyerModern, layoutSignIn } from "../lib/openHouseLayout.mjs";
 import { AVOID, scanFairHousing } from "../lib/fairHousing.mjs";
 import { loadMetrics, isReadable, makeImageCache, drawToCanvas, buildPdf, makeQr } from "./render.js";
 
@@ -46,9 +47,10 @@ function readImageFile(file) {
  * @param headshot  useAgentAsset state; only a "custom" (uploaded) one prints
  * @param logo      useAgentAsset state; same
  * @param accentColor the brand kit color, or "" for the neutral theme
+ * @param website   the brand kit website, printed by the modern template
  * @param missing   labels of listing fields still on example values
  */
-export default function OpenHouseKit({ listing, photos, headshot, logo, accentColor, missing = [], onClose }) {
+export default function OpenHouseKit({ listing, photos, headshot, logo, accentColor, website = "", missing = [], onClose }) {
   const [date, setDate] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -58,6 +60,7 @@ export default function OpenHouseKit({ listing, photos, headshot, logo, accentCo
   const [description, setDescription] = useState(() => defaultDescription(listing));
   const [footer, setFooter] = useState(() => defaultFooter(listing));
   const [extraPhotos, setExtraPhotos] = useState([]);
+  const [template, setTemplate] = useState(DEFAULT_FLYER_TEMPLATE);
   const [view, setView] = useState("flyer");
   const [metrics, setMetrics] = useState(null);
   const [qr, setQr] = useState(null);
@@ -141,8 +144,10 @@ export default function OpenHouseKit({ listing, photos, headshot, logo, accentCo
     if (!metrics) return null;
     const s = metrics.sanitize;
     const phone = listing.agentPhone || listing.officePhone;
-    const flyer = layoutFlyer({
+    const layout = template === "modern" ? layoutFlyerModern : layoutFlyer;
+    const flyer = layout({
       accent,
+      website: s(displayWebsite(website)),
       price: s(listing.price),
       address: s(listing.address),
       stats: s(statsLine({ ...listing, sqft })),
@@ -169,7 +174,7 @@ export default function OpenHouseKit({ listing, photos, headshot, logo, accentCo
       logoAspect: images.logo ? images.logo.img.width / images.logo.img.height : null,
     }, metrics);
     return { flyer, signIn };
-  }, [metrics, listing, sqft, accent, dateLine, timeLine, description, footer, images, printablePhotos.length, qr]);
+  }, [metrics, listing, sqft, template, website, accent, dateLine, timeLine, description, footer, images, printablePhotos.length, qr]);
 
   useEffect(() => {
     if (!pages || !canvasRef.current || !previewWidth) return;
@@ -238,6 +243,8 @@ export default function OpenHouseKit({ listing, photos, headshot, logo, accentCo
     ...(date && !start ? ["Add a start time so visitors know when to come."] : []),
     ...(printablePhotos.length === 0 ? ["No photos yet, so the flyer leads with the open house banner. Add photos below or in the Listing tool."] : []),
     ...(qrState === "none" ? ["No QR code: set up your Link in bio page to add one that links to it."] : []),
+    ...(template === "modern" && !displayWebsite(website) ? ["No website to print. Add yours in Profile to show it in the bottom bar."] : []),
+    ...(template === "modern" && !logoOk && !brandImageSkipped ? ["No logo on the flyer. Upload your company logo in Profile to show it in the corner."] : []),
     ...(brandImageSkipped ? ["Your headshot or logo couldn't be added. Re-upload it in Profile."] : []),
     ...(pages?.flyer.descriptionTruncated ? ["The description is too long for the space and will be cut off. Shorten it a little."] : []),
   ];
@@ -266,6 +273,15 @@ export default function OpenHouseKit({ listing, photos, headshot, logo, accentCo
           <div className="grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-5 md:gap-6 p-4 sm:p-6">
             {/* ---- Details ---- */}
             <div className="grid gap-4 content-start">
+              <label className="block">
+                <span className={label} style={labelStyle}>FLYER TEMPLATE</span>
+                <select className="input" value={template} onChange={(e) => setTemplate(e.target.value)}>
+                  {FLYER_TEMPLATES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+                </select>
+                <span className="font-body text-xs block mt-1" style={{ color: UI.inkSoft }}>
+                  Both use your brand color. Modern also prints your logo and website.
+                </span>
+              </label>
               <label className="block">
                 <span className={label} style={labelStyle}>OPEN HOUSE DATE</span>
                 <input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />

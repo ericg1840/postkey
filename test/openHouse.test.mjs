@@ -4,10 +4,10 @@ import { PDFDocument, StandardFonts } from "pdf-lib";
 import {
   countWords, trimToWords, statsLine, defaultDescription, defaultFooter,
   formatOpenHouseDate, formatTimeRange, kitAccent, fileSlug, NEUTRAL_ACCENT,
-  DESCRIPTION_WORD_LIMIT, SIGN_IN_PRIVACY_NOTE,
+  DESCRIPTION_WORD_LIMIT, SIGN_IN_PRIVACY_NOTE, FLYER_TEMPLATES, displayWebsite,
 } from "../src/lib/openHouse.mjs";
 import {
-  layoutFlyer, layoutSignIn, opBounds, wrap, PAGE_W, PAGE_H, MARGIN, SIGN_IN_ROWS,
+  layoutFlyer, layoutFlyerModern, layoutSignIn, opBounds, wrap, PAGE_W, PAGE_H, MARGIN, SIGN_IN_ROWS,
 } from "../src/lib/openHouseLayout.mjs";
 import { scanFairHousing } from "../src/lib/fairHousing.mjs";
 
@@ -226,4 +226,68 @@ test("footer and file names", () => {
   assert.ok(defaultFooter({}).startsWith("Equal Housing Opportunity."));
   assert.equal(fileSlug("419 Tall Oaks Dr, Warminster"), "419-tall-oaks-dr");
   assert.equal(fileSlug(""), "listing");
+});
+
+// ---- Modern flyer template ----
+
+const MODERN = { ...FULL, website: "www.keystonerealtygroup.com" };
+
+test("modern flyer stays inside the margins with full, empty and oversized data", () => {
+  for (const [label, data] of [["full", MODERN], ["empty", { ...EMPTY, website: "" }], ["oversized", { ...OVERSIZED, website: LONG }],
+    ["no hero", { ...MODERN, heroAspect: null }], ["no hero, no tiles", { ...MODERN, heroAspect: null, logoAspect: null, qr: null }],
+    ["one thumb", { ...MODERN, thumbCount: 1 }], ["no thumbs", { ...MODERN, thumbCount: 0 }],
+    ["no website", { ...MODERN, website: "" }], ["tall logo", { ...MODERN, logoAspect: 0.3 }],
+    ["wide logo", { ...MODERN, logoAspect: 8 }], ["no headshot", { ...MODERN, hasHeadshot: false }]]) {
+    const { ops } = layoutFlyerModern(data, metrics);
+    assertInsideMargins(ops, `modern ${label}`);
+    assertNoTextOverlap(ops, `modern ${label}`);
+  }
+});
+
+test("modern flyer uses the accent color, logo and website", () => {
+  const { ops, descriptionTruncated } = layoutFlyerModern(MODERN, metrics);
+  const texts = ops.filter((o) => o.type === "text");
+  const byText = (t) => texts.find((o) => o.text === t);
+  assert.equal(byText("HOUSE").color, MODERN.accent, "HOUSE is in the brand color");
+  assert.ok(byText(MODERN.website), "website is printed");
+  for (const expected of ["OPEN", "OFFERED AT:", MODERN.price, MODERN.dateLine, MODERN.timeLine, MODERN.agent.phone, MODERN.agent.email]) {
+    assert.ok(byText(expected), `missing ${expected}`);
+  }
+  const bar = ops.find((o) => o.type === "rect" && o.fill === MODERN.accent && o.w === PAGE_W - MARGIN * 2 && o.h === 28);
+  assert.ok(bar, "brand-colored website bar");
+  const keys = ops.filter((o) => o.type === "image").map((o) => o.key).sort();
+  assert.deepEqual(keys, ["headshot", "hero", "logo", "thumb0", "thumb1", "thumb2", "thumb3"]);
+  assert.equal(descriptionTruncated, false);
+});
+
+test("modern flyer leaves out what's missing", () => {
+  const { ops } = layoutFlyerModern({ ...EMPTY, website: "" }, metrics);
+  assert.equal(ops.filter((o) => o.type === "image" || o.type === "qr").length, 0);
+  assert.deepEqual(ops.filter((o) => o.type === "text").map((o) => o.text), ["OPEN", "HOUSE"]);
+  const { ops: noSite } = layoutFlyerModern({ ...MODERN, website: "" }, metrics);
+  assert.ok(!noSite.some((o) => o.type === "rect" && o.h === 28), "no bar without a website");
+});
+
+test("modern flyer fits a full 60-word description with every section filled in", () => {
+  const sixty = "Welcome to 27 Maple Hollow Road. This four-bedroom, two-and-a-half-bath colonial offers 2,640 square feet with an updated kitchen, quartz counters, a large center island, hardwood floors throughout the main level, a finished basement with a recreation room, a screened porch overlooking the fenced backyard, and an attached two-car garage. Stop by during the open house to tour the whole home.";
+  for (const n of [1, 2, 3, 4]) {
+    const { descriptionTruncated, ops } = layoutFlyerModern({ ...MODERN, thumbCount: n, description: sixty }, metrics);
+    assert.equal(descriptionTruncated, false, `cut off with ${n} extra photos`);
+    assertInsideMargins(ops, `modern 60 words, ${n} thumbs`);
+  }
+});
+
+test("an over-long description is cut on the modern flyer too", () => {
+  const { ops, descriptionTruncated } = layoutFlyerModern({ ...MODERN, description: OVERSIZED.description }, metrics);
+  assert.equal(descriptionTruncated, true);
+  const desc = ops.filter((o) => o.type === "text" && o.size === 10.5 && o.color === "#1B2430");
+  assert.ok(desc[desc.length - 1].text.endsWith("…"));
+});
+
+test("template list and website display", () => {
+  assert.deepEqual(FLYER_TEMPLATES.map((t) => t.key), ["classic", "modern"]);
+  assert.equal(displayWebsite("https://www.example.com/"), "www.example.com");
+  assert.equal(displayWebsite(" http://example.com/team/ "), "example.com/team");
+  assert.equal(displayWebsite("example.com"), "example.com");
+  assert.equal(displayWebsite(null), "");
 });

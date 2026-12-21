@@ -118,3 +118,16 @@ export function fileSlug(address) {
   const slug = clean(address).split(",")[0].toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   return slug.slice(0, 50) || "listing";
 }
+
+// The flyer designs the kit offers, in the order the dropdown lists them.
+export const FLYER_TEMPLATES = [
+  { key: "classic", label: "Classic banner" },
+  { key: "modern", label: "Modern two-tone" },
+];
+export const DEFAULT_FLYER_TEMPLATE = "classic";
+
+// "https://www.example.com/" -> "www.example.com": how a website reads
+// printed on a flyer, without the protocol or a trailing slash.
+export function displayWebsite(value) {
+  return clean(value).replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").replace(/\/+$/, "");
+}
