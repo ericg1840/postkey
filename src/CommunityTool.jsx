@@ -3,7 +3,7 @@ import { Download, Facebook, Image as ImageIcon, SlidersHorizontal, Check, Chevr
 import {
   UI, ACCENT, ERROR, BLACK, WHITE, ASPECTS, ACCENT_PRESETS, ColorSwatchPicker, SCRIPT_FONTS, scriptFontCss,
   DEFAULT_HEADSHOT_URL, DEFAULT_LOGO_URL, DEFAULT_HOUSE_URL,
-  mixWithWhite, drawCover, wrapText, roundRect, drawContactBand,
+  mixWithWhite, drawCover, wrapText, roundRect, drawContactBand, drawHeadshotCircle, headshotFrameFromKit,
   useUploadedImage, useAgentAsset, UploadBox, PhotoReposition, TopNav, isMobileDevice,
   Accordion, PrivacyBadge, splitHeadlineLastWord, HeadlineInput, drawHouseBackdrop, useDefaultImage, firstNameOf,
   peekPostHandoff, clearPostHandoff, shareImageToFacebook,
@@ -217,7 +217,7 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
   const [fontsReady, setFontsReady] = useState(false);
   const canvasRef = useRef(null);
   const photo = useUploadedImage();
-  const headshot = useAgentAsset(DEFAULT_HEADSHOT_URL, "Headshot", brandKit?.headshotUrl);
+  const headshot = useAgentAsset(DEFAULT_HEADSHOT_URL, "Headshot", brandKit?.headshotUrl, headshotFrameFromKit(brandKit));
   const logo = useAgentAsset(DEFAULT_LOGO_URL, "Brokerage logo", brandKit?.logoUrl);
   const houseDefault = useDefaultImage(DEFAULT_HOUSE_URL);
 
@@ -404,17 +404,8 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
       ctx.arc(circleCX, circleCY, circleD / 2 + circleRing, 0, Math.PI * 2);
       ctx.fillStyle = WHITE;
       ctx.fill();
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(circleCX, circleCY, circleD / 2, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-      const img = circleImg;
-      const shortSide = Math.min(img.width, img.height);
-      const cropSize = shortSide * 0.82;
-      const sx = (img.width - cropSize) / 2;
-      ctx.drawImage(img, sx, 0, cropSize, cropSize, circleCX - circleD / 2, circleCY - circleD / 2, circleD, circleD);
-      ctx.restore();
+      // The framing is the agent's headshot framing; a client photo uses the default.
+      drawHeadshotCircle(ctx, circleImg, circleCX, circleCY, circleD, circleImg === headshot.img ? headshot.frame : undefined);
     }
 
     let starX = w / 2 - (starGap * 4) / 2;
@@ -900,7 +891,7 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
     const canvas = canvasRef.current;
     if (!canvas) return;
     drawToCanvas(canvas, form.aspect);
-  }, [form, photo.img, photo.focus, photo.zoom, headshot.img, logo.img, houseDefault]);
+  }, [form, photo.img, photo.focus, photo.zoom, headshot.img, headshot.frame, logo.img, houseDefault]);
 
   useEffect(() => { if (fontsReady) draw(); }, [draw, fontsReady]);
 
@@ -957,7 +948,7 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
       });
     }, 200);
     return () => clearTimeout(timer);
-  }, [form, photo.img, photo.focus, photo.zoom, headshot.img, logo.img, houseDefault, fontsReady, mobileStep, showSocialSetPreview]);
+  }, [form, photo.img, photo.focus, photo.zoom, headshot.img, headshot.frame, logo.img, houseDefault, fontsReady, mobileStep, showSocialSetPreview]);
 
   // On desktop every step's content is already visible on one continuous
   // page (see the comment above), so clicking a step number there scrolls

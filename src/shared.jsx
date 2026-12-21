@@ -2,6 +2,8 @@ import { useState, useRef, useEffect } from "react";
 import { X, ChevronDown, Lock, Bookmark, Lightbulb, RefreshCw } from "lucide-react";
 import { api } from "./auth/AuthContext.jsx";
 import { mergeDrafts } from "./lib/drafts.mjs";
+import { DEFAULT_HEADSHOT_FRAME, headshotFrameFromKit, headshotCropRect } from "./lib/headshot.mjs";
+export { DEFAULT_HEADSHOT_FRAME, headshotFrameFromKit, headshotCropRect };
 
 // The Web Share API is also implemented by some desktop browsers now, which
 // makes the "share instead of download" trick misfire on laptops — gate it
@@ -480,6 +482,19 @@ export function archedRect(ctx, x, y, w, h) {
 // showHeadshot lets a layout that already features the agent's photo
 // elsewhere (e.g. a testimonial's reviewer photo) skip the redundant circle
 // while still keeping the required logo/name/contact info.
+// Draws the headshot clipped to a circle centered on (cx, cy). The caller
+// draws any ring afterwards.
+export function drawHeadshotCircle(ctx, img, cx, cy, d, frame = DEFAULT_HEADSHOT_FRAME) {
+  const { sx, sy, size } = headshotCropRect(img, frame);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, d / 2, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.clip();
+  ctx.drawImage(img, sx, sy, size, size, cx - d / 2, cy - d / 2, d, d);
+  ctx.restore();
+}
+
 export function drawContactBand(ctx, w, bandY, bandH, form, headshot, logo, showHeadshot = true) {
   const isDark = form.contactBg === "black";
   ctx.fillStyle = isDark ? BLACK : WHITE;
@@ -493,18 +508,7 @@ export function drawContactBand(ctx, w, bandY, bandH, form, headshot, logo, show
   const headshotX = circleCX - circleD / 2;
 
   if (hasHeadshot) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(circleCX, circleCY, circleD / 2, 0, Math.PI * 2);
-    ctx.closePath();
-    ctx.clip();
-    const img = headshot.img;
-    const shortSide = Math.min(img.width, img.height);
-    const cropSize = shortSide * 0.82;
-    const sx = (img.width - cropSize) / 2;
-    ctx.drawImage(img, sx, 0, cropSize, cropSize, headshotX, circleCY - circleD / 2, circleD, circleD);
-    ctx.restore();
-
+    drawHeadshotCircle(ctx, headshot.img, circleCX, circleCY, circleD, headshot.frame);
     ctx.beginPath();
     ctx.arc(circleCX, circleCY, circleD / 2, 0, Math.PI * 2);
     ctx.strokeStyle = form.accentColor;
@@ -689,8 +693,9 @@ function downscaleDataUrl(dataUrl, type) {
 // agent swap in a different file any time — upload always takes priority over the
 // default. If initialCustomUrl is given (e.g. loaded from a saved brand kit), that
 // takes priority over the built-in default on first load.
-export function useAgentAsset(defaultUrl, defaultLabel, initialCustomUrl) {
+export function useAgentAsset(defaultUrl, defaultLabel, initialCustomUrl, initialFrame = DEFAULT_HEADSHOT_FRAME) {
   const [img, setImg] = useState(null);
+  const [frame, setFrame] = useState(initialFrame); // headshot framing; unused for logos
   const [source, setSource] = useState("loading"); // loading | default | custom | error
   const [name, setName] = useState(defaultLabel);
   const [url, setUrl] = useState(null); // raw data URL when source === "custom"
@@ -723,10 +728,12 @@ export function useAgentAsset(defaultUrl, defaultLabel, initialCustomUrl) {
     };
     setName(file.name);
     setSource("custom");
+    setFrame(DEFAULT_HEADSHOT_FRAME); // a new photo starts from the default framing
     reader.readAsDataURL(file);
   };
 
   const clear = () => {
+    setFrame(DEFAULT_HEADSHOT_FRAME);
     setName(defaultLabel);
     setUrl(null);
     const image = new Image();
@@ -736,7 +743,7 @@ export function useAgentAsset(defaultUrl, defaultLabel, initialCustomUrl) {
     image.src = defaultUrl;
   };
 
-  return { img, name, source, url, load, clear };
+  return { img, name, source, url, load, clear, frame, setFrame };
 }
 
 // A plain background image with no upload UI of its own — used as a nicer
@@ -903,6 +910,101 @@ export function PhotoReposition({ state, aspect }) {
           onChange={(e) => state.setZoom(parseFloat(e.target.value))}
           className="flex-1"
         />
+      </div>
+    </div>
+  );
+}
+
+// Lets the agent frame their headshot: drag the photo to move it, slider to
+// zoom. The preview is drawn with the same function the templates use, so
+// what's shown here is exactly what lands in the circles.
+export function HeadshotAdjuster({ headshot, onChange }) {
+  const canvasRef = useRef(null);
+  const dragRef = useRef(null);
+  const D = 160;
+  const frame = headshot.frame;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !headshot.img) return;
+    const scale = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = D * scale;
+    canvas.height = D * scale;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.beginPath();
+    ctx.arc(canvas.width / 2, canvas.height / 2, canvas.width / 2, 0, Math.PI * 2);
+    ctx.fill();
+    drawHeadshotCircle(ctx, headshot.img, canvas.width / 2, canvas.height / 2, canvas.width, frame);
+  }, [headshot.img, frame]);
+
+  if (!headshot.img) return null;
+
+  const set = (next) => { headshot.setFrame(next); onChange?.(); };
+
+  const onPointerDown = (e) => {
+    dragRef.current = { x: e.clientX, y: e.clientY, frame };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const img = headshot.img;
+    const { size } = headshotCropRect(img, drag.frame);
+    const perPx = size / D; // source pixels per preview pixel
+    const rangeX = img.width - size;
+    const rangeY = img.height - size;
+    // Dragging the photo right means showing more of its left side.
+    const nx = rangeX > 0 ? drag.frame.x - ((e.clientX - drag.x) * perPx) / rangeX : drag.frame.x;
+    const ny = rangeY > 0 ? drag.frame.y - ((e.clientY - drag.y) * perPx) / rangeY : drag.frame.y;
+    set({ ...drag.frame, x: Math.min(1, Math.max(0, nx)), y: Math.min(1, Math.max(0, ny)) });
+  };
+  const onPointerUp = (e) => {
+    dragRef.current = null;
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
+  };
+
+  const isDefault = frame.x === DEFAULT_HEADSHOT_FRAME.x && frame.y === DEFAULT_HEADSHOT_FRAME.y && frame.zoom === DEFAULT_HEADSHOT_FRAME.zoom;
+
+  return (
+    <div className="md:col-span-2">
+      <div className="flex items-center justify-between mb-1.5">
+        <span className="font-mono text-xs" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>ADJUST HEADSHOT</span>
+        {!isDefault && (
+          <button type="button" onClick={() => set(DEFAULT_HEADSHOT_FRAME)} className="font-body text-xs underline" style={{ color: UI.inkSoft }}>
+            Reset
+          </button>
+        )}
+      </div>
+      <div className="flex items-center gap-4">
+        <canvas
+          ref={canvasRef}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          className="rounded-full touch-none select-none flex-shrink-0"
+          style={{ width: D, height: D, cursor: "grab", border: `2px solid ${UI.line}` }}
+          aria-label="Headshot preview — drag to reposition"
+        />
+        <div className="flex-1 min-w-0">
+          <p className="font-body text-xs mb-3" style={{ color: UI.inkSoft }}>
+            Drag the photo to center your face, then zoom. This framing is used on every post.
+          </p>
+          <div className="flex items-center gap-2">
+            <span className="font-body text-xs flex-shrink-0" style={{ color: UI.inkSoft }}>Zoom</span>
+            <input
+              type="range"
+              min="0.85"
+              max="2.5"
+              step="0.05"
+              value={frame.zoom}
+              onChange={(e) => set({ ...frame, zoom: parseFloat(e.target.value) })}
+              className="flex-1"
+              aria-label="Headshot zoom"
+            />
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -8,6 +8,14 @@ import { json } from "../_lib/auth.mjs";
 // client from writing an unbounded row anyway.
 const MAX_ASSET_DATA_LENGTH = 2_000_000;
 
+// Headshot framing: drag position 0–1 on each axis, zoom 0.85–2.5. Anything
+// else (missing, NaN, out of range) keeps the stored value rather than
+// writing something the canvas would draw off the photo.
+function frameValue(value, min, max) {
+  const n = typeof value === "number" ? value : NaN;
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null;
+}
+
 export async function onRequestPut({ request, env }) {
   const auth = await requireUser(request, env);
   if (auth.error) return auth.error;
@@ -37,6 +45,10 @@ export async function onRequestPut({ request, env }) {
     profileReminderDismissed,
   } = body;
 
+  const focusX = frameValue(body.headshotFocusX, 0, 1);
+  const focusY = frameValue(body.headshotFocusY, 0, 1);
+  const zoom = frameValue(body.headshotZoom, 0.85, 2.5);
+
   await db.sql`
     UPDATE brand_kits SET
       agent_name = ${agentName},
@@ -50,6 +62,9 @@ export async function onRequestPut({ request, env }) {
       accent_color = ${accentColor},
       script_font = ${scriptFont},
       headshot_url = ${headshotUrl},
+      headshot_focus_x = COALESCE(${focusX}, headshot_focus_x),
+      headshot_focus_y = COALESCE(${focusY}, headshot_focus_y),
+      headshot_zoom = COALESCE(${zoom}, headshot_zoom),
       logo_url = ${logoUrl},
       onboarded = COALESCE(${onboarded ?? null}, onboarded),
       profile_reminder_dismissed = COALESCE(${profileReminderDismissed ?? null}, profile_reminder_dismissed),

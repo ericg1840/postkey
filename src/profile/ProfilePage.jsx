@@ -3,7 +3,7 @@ import { User, Building2, Check, Download, Trash2, ImageOff, Loader2, CalendarCl
 import {
   UI, ACCENT, WHITE, ColorSwatchPicker, SCRIPT_FONTS, scriptFontCss,
   DEFAULT_HEADSHOT_URL, DEFAULT_LOGO_URL, mixWithWhite,
-  useAgentAsset, UploadBox, TopNav,
+  useAgentAsset, UploadBox, TopNav, HeadshotAdjuster, headshotFrameFromKit, drawHeadshotCircle,
   loadPostDrafts, deletePostDraft, syncPostDrafts, writeDraftHandoff,
 } from "../shared.jsx";
 import { useAuth, api } from "../auth/AuthContext.jsx";
@@ -646,7 +646,7 @@ function BrandPreview({ data, headshot, logo }) {
       </div>
       <div className="flex items-center gap-2.5 px-3 py-2.5" style={{ background: BLACK_BAND }}>
         {headshot.img && (
-          <img src={headshot.img.src} alt="" className="rounded-full flex-shrink-0" style={{ width: 34, height: 34, objectFit: "cover" }} />
+          <HeadshotThumb headshot={headshot} size={34} />
         )}
         <div className="min-w-0 flex-1">
           <div className="font-body text-xs font-semibold truncate" style={{ color: "#FFFFFF" }}>{name}</div>
@@ -664,6 +664,22 @@ function BrandPreview({ data, headshot, logo }) {
 }
 
 const BLACK_BAND = "#1B2430";
+
+// A small circle drawn with the same framing the templates use.
+function HeadshotThumb({ headshot, size }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas || !headshot.img) return;
+    const px = size * 2;
+    canvas.width = px;
+    canvas.height = px;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, px, px);
+    drawHeadshotCircle(ctx, headshot.img, px / 2, px / 2, px, headshot.frame);
+  }, [headshot.img, headshot.frame, size]);
+  return <canvas ref={ref} className="rounded-full flex-shrink-0" style={{ width: size, height: size }} />;
+}
 
 function Field({ label, ...props }) {
   return (
@@ -690,7 +706,7 @@ export function BrandSection({ brandKit, saveBrandKit }) {
   const [status, setStatus] = useState("idle");
   const update = (key) => (e) => { setData((d) => ({ ...d, [key]: e.target.value })); setStatus("idle"); };
 
-  const headshot = useAgentAsset(DEFAULT_HEADSHOT_URL, "Headshot", brandKit?.headshotUrl);
+  const headshot = useAgentAsset(DEFAULT_HEADSHOT_URL, "Headshot", brandKit?.headshotUrl, headshotFrameFromKit(brandKit));
   const logo = useAgentAsset(DEFAULT_LOGO_URL, "Brokerage logo", brandKit?.logoUrl);
 
   const save = async () => {
@@ -699,6 +715,9 @@ export function BrandSection({ brandKit, saveBrandKit }) {
       await saveBrandKit({
         ...data,
         headshotUrl: headshot.source === "custom" ? headshot.url : null,
+        headshotFocusX: headshot.frame.x,
+        headshotFocusY: headshot.frame.y,
+        headshotZoom: headshot.frame.zoom,
         logoUrl: logo.source === "custom" ? logo.url : null,
         onboarded: true,
       });
@@ -715,6 +734,7 @@ export function BrandSection({ brandKit, saveBrandKit }) {
           <UploadBox label="HEADSHOT" icon={User} state={headshot} hint="Your photo" />
           <UploadBox label="LOGO" icon={Building2} state={logo} hint="Brokerage logo" />
         </div>
+        <HeadshotAdjuster headshot={headshot} onChange={() => setStatus("idle")} />
         <Field label="AGENT NAME" value={data.agentName} onChange={update("agentName")} placeholder="Jane Doe, Realtor" />
         <Field label="CELL PHONE" value={data.agentPhone} onChange={update("agentPhone")} placeholder="(555) 123-4567" />
         <Field label="EMAIL" value={data.agentEmail} onChange={update("agentEmail")} placeholder="you@example.com" />

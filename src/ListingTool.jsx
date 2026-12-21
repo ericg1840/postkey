@@ -12,7 +12,7 @@ import {
   peekPostHandoff, clearPostHandoff, shareImageToFacebook,
   peekDraftHandoff, clearDraftHandoff, loadPostDrafts, SaveForLaterButton,
   canvasToPngBlob, canvasThumbDataUrl, downloadBlob, canvasBlockedMessage, THUMB_ASPECTS,
-  makeFieldUpdater, RotatingTip,
+  makeFieldUpdater, RotatingTip, drawHeadshotCircle, headshotFrameFromKit,
 } from "./shared.jsx";
 import { LISTING_TIPS } from "./lib/tips.mjs";
 import { useAuth, api } from "./auth/AuthContext.jsx";
@@ -373,7 +373,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
   const photo = useUploadedImage();
   const photo2 = useUploadedImage();
   const photo3 = useUploadedImage();
-  const headshot = useAgentAsset(DEFAULT_HEADSHOT_URL, "Headshot", brandKit?.headshotUrl);
+  const headshot = useAgentAsset(DEFAULT_HEADSHOT_URL, "Headshot", brandKit?.headshotUrl, headshotFrameFromKit(brandKit));
   const logo = useAgentAsset(DEFAULT_LOGO_URL, "Brokerage logo", brandKit?.logoUrl);
 
   const update = makeFieldUpdater(setForm);
@@ -889,7 +889,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
       else { ctx.fillStyle = stripPlaceholder; ctx.fillRect(tx, stripY0, tileW, stripH); }
     });
     const headshotX = tileW * 3;
-    if (headshot.img) drawCover(ctx, headshot.img, headshotX, stripY0, tileW, stripH);
+    if (headshot.img) drawCover(ctx, headshot.img, headshotX, stripY0, tileW, stripH, headshot.frame.x, headshot.frame.y, Math.max(1, headshot.frame.zoom));
     else { ctx.fillStyle = stripPlaceholder; ctx.fillRect(headshotX, stripY0, tileW, stripH); }
 
     // ---- Contact band (brokerage-required, shared across every layout) ----
@@ -1008,18 +1008,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
     const headshotRightEdge = circleCX + circleD / 2;
     if (hasHeadshot) {
       const circleCY = bandY;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(circleCX, circleCY, circleD / 2, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-      const img = headshot.img;
-      const shortSide = Math.min(img.width, img.height);
-      const cropSize = shortSide * 0.9;
-      const sx = (img.width - cropSize) / 2;
-      const sy = (img.height - cropSize) / 2;
-      ctx.drawImage(img, sx, sy, cropSize, cropSize, circleCX - circleD / 2, circleCY - circleD / 2, circleD, circleD);
-      ctx.restore();
+      drawHeadshotCircle(ctx, headshot.img, circleCX, circleCY, circleD, headshot.frame);
       ctx.beginPath();
       ctx.arc(circleCX, circleCY, circleD / 2, 0, Math.PI * 2);
       ctx.strokeStyle = WHITE;
@@ -1533,16 +1522,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
     if (headshot.img) {
       const d = fs * 0.13;
       const cx = w - pad - d / 2, cy = photoH - d * 0.1;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, d / 2, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-      const img = headshot.img;
-      const shortSide = Math.min(img.width, img.height);
-      const crop = shortSide * 0.9;
-      ctx.drawImage(img, (img.width - crop) / 2, (img.height - crop) / 2, crop, crop, cx - d / 2, cy - d / 2, d, d);
-      ctx.restore();
+      drawHeadshotCircle(ctx, headshot.img, cx, cy, d, headshot.frame);
       ctx.beginPath();
       ctx.arc(cx, cy, d / 2, 0, Math.PI * 2);
       ctx.strokeStyle = WHITE;
@@ -1671,7 +1651,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
     const canvas = canvasRef.current;
     if (!canvas) return;
     drawToCanvas(canvas, form.aspect);
-  }, [form, photo.img, photo.focus, photo.zoom, photo2.img, photo3.img, headshot.img, logo.img]);
+  }, [form, photo.img, photo.focus, photo.zoom, photo2.img, photo3.img, headshot.img, headshot.frame, logo.img]);
 
   useEffect(() => { if (fontsReady) draw(); }, [draw, fontsReady]);
 
@@ -1730,7 +1710,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
       });
     }, 200);
     return () => clearTimeout(timer);
-  }, [form, photo.img, photo.focus, photo.zoom, photo2.img, photo3.img, headshot.img, logo.img, fontsReady, mobileStep, showSocialSetPreview]);
+  }, [form, photo.img, photo.focus, photo.zoom, photo2.img, photo3.img, headshot.img, headshot.frame, logo.img, fontsReady, mobileStep, showSocialSetPreview]);
 
   const [downloadError, setDownloadError] = useState("");
   const [downloading, setDownloading] = useState(false);
