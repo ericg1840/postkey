@@ -34,6 +34,8 @@ import * as resendVerification from "../functions/api/auth/resend-verification.m
 import * as authConfig from "../functions/api/auth/config.mjs";
 import * as bioHeadshot from "../functions/api/bio-headshot.mjs";
 import * as bioVcard from "../functions/api/bio-vcard.mjs";
+import * as googleStart from "../functions/api/auth/google/start.mjs";
+import * as googleCallback from "../functions/api/auth/google/callback.mjs";
 import { sendErrorAlert } from "../functions/_lib/alerts.mjs";
 import { getDb } from "../functions/_lib/db.mjs";
 import { loadBioMeta, bioShareText, hasShareableHeadshot } from "../functions/_lib/bioMeta.mjs";
@@ -53,6 +55,8 @@ export const ROUTES = {
   "/api/auth/change-password": { POST: changePassword.onRequestPost },
   "/api/auth/verify-email": { POST: verifyEmail.onRequestPost },
   "/api/auth/resend-verification": { POST: resendVerification.onRequestPost },
+  "/api/auth/google/start": { GET: googleStart.onRequestGet },
+  "/api/auth/google/callback": { GET: googleCallback.onRequestGet },
   "/api/brand-kit": { GET: brandKit.onRequestGet, PUT: brandKit.onRequestPut },
   "/api/bio": { GET: bio.onRequestGet, PUT: bio.onRequestPut },
   "/api/bio-public": { GET: bioPublic.onRequestGet },

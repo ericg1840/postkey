@@ -30,6 +30,10 @@ function PrivacyBody() {
           which can include names or quotes from your clients.
         </p>
         <p>
+          <strong>If you sign in with Google:</strong> Google sends us your name, email address and Google account
+          ID. We don't receive your Google password.
+        </p>
+        <p>
           <strong>Your posts:</strong> photos are edited on your device. When you download or share a post, we also
           save a copy of the finished image, including its photos, to your Post Library.
         </p>

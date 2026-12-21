@@ -59,6 +59,15 @@ Worker secrets/vars (`wrangler secret put NAME`):
 | `TURNSTILE_SITE_KEY` | no | Public key of a Cloudflare Turnstile widget for the sign-up bot check |
 | `TURNSTILE_SECRET` | no | Its secret key. The check is on only when both Turnstile values are set |
 | `ALERT_EMAIL` | no | Where 500s are reported. Unset means no alerts are sent — the app is otherwise unaffected. While `RESEND_FROM_EMAIL` is unset, Resend's sandbox sender only delivers to the Resend account's own address, so use that address here |
+| `GOOGLE_CLIENT_ID` | no | Enables "Continue with Google". The button is hidden unless both Google values are set |
+| `GOOGLE_CLIENT_SECRET` | no | Paired with `GOOGLE_CLIENT_ID` |
+
+To set up Google sign-in, create an OAuth client (type "Web application") in
+the [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
+and add `<your-app-origin>/api/auth/google/callback` as an authorized
+redirect URI (e.g. `https://postkey.example.com/api/auth/google/callback`,
+plus `http://localhost:5173/api/auth/google/callback` for local dev if
+you're proxying `/api` to a deployed Worker).
 
 `ALERT_EMAIL` is worth setting. Without it, a broken endpoint is only visible
 in `wrangler tail`, which nobody is watching — that's how the planner stayed
