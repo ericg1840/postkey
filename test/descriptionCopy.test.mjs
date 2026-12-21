@@ -11,7 +11,7 @@ import { scanFairHousing } from "../src/lib/fairHousing.mjs";
 function everyOutput(form) {
   const out = [];
   for (const tone of TONES) {
-    for (let v = 0; v < 18; v += 1) {
+    for (let v = 0; v < 24; v += 1) {
       out.push(buildDescription({ ...form, tone }, v));
       out.push(buildFacebookPost({ ...form, tone }, v));
     }
@@ -97,7 +97,7 @@ test("a custom call to action ends with punctuation", () => {
 test("the town isn't repeated when the address already names it", () => {
   // DEFAULTS' address ends in its own neighborhood, Warminster.
   for (const tone of TONES) {
-    for (let v = 0; v < 18; v += 1) {
+    for (let v = 0; v < 24; v += 1) {
       const mls = buildDescription({ ...DEFAULTS, tone }, v);
       const [firstSentence] = mls.split(/(?<=[.!])\s/);
       if (firstSentence.includes(DEFAULTS.address)) {
