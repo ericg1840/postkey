@@ -1,5 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { SECURITY_HEADERS, withSecurityHeaders } from "../worker/index.mjs";
 
 describe("withSecurityHeaders", () => {
@@ -41,4 +42,10 @@ describe("withSecurityHeaders", () => {
     assert.match(csp, /object-src 'none'/);
     assert.match(csp, /frame-ancestors 'none'/);
   });
+});
+
+// The headers are added by the Worker, so it has to see every request.
+test("wrangler.toml runs the Worker before serving static files", () => {
+  const config = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
+  assert.match(config, /^run_worker_first = true$/m);
 });
