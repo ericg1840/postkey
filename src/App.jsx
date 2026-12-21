@@ -14,6 +14,8 @@ import { ErrorBoundary } from "./ErrorBoundary.jsx";
 // sees, and AuthShell already pulls this module into the main bundle, so a
 // lazy() wrapper only added a Suspense round before the page could paint.
 import { HomePage } from "./marketing/HomePage.jsx";
+import { NotFoundPage } from "./marketing/NotFoundPage.jsx";
+import { PAGES, TOOL_PATHS, pageForPath } from "./lib/routes.mjs";
 
 // Only one of these is ever on screen at a time (either gated behind auth,
 // or a rarely-visited route like /admin or the marketing pages), so they're
@@ -88,14 +90,6 @@ function stripTrackingParams() {
   if (changed) window.history.replaceState({}, "", url.pathname + url.search + url.hash);
 }
 
-// Short, shareable paths for the signed-in tools (postkeyapp.io/planner).
-const TOOL_PATHS = {
-  listings: "/listings",
-  community: "/local",
-  calendar: "/planner",
-  description: "/captions",
-  bio: "/bio",
-};
 const PATH_TOOLS = Object.fromEntries(Object.entries(TOOL_PATHS).map(([tool, path]) => [path, tool]));
 
 function currentPath() {
@@ -107,13 +101,41 @@ function AppShell() {
   useEffect(stripTrackingParams, []);
   const [resetParams, setResetParams] = useState(getResetParams);
   const [bioHandle] = useState(getBioHandle);
-  const [authView, setAuthView] = useState(null); // null (homepage) | "login" | "signup"
+  // Which public page the address points at, or null for the homepage/app.
+  const [page, setPage] = useState(() => pageForPath(window.location.pathname));
   const [showHome, setShowHome] = useState(false);
-  const [showAbout, setShowAbout] = useState(false);
-  const [legalView, setLegalView] = useState(null); // null | "privacy" | "terms"
   const [adminRoute, setAdminRoute] = useState(isAdminPath);
   const [verifyParams] = useState(getVerifyParams);
   const { user, brandKit, loading, refresh } = useAuth();
+
+  const navigate = (path) => {
+    if (path !== window.location.pathname) window.history.pushState({ inApp: true }, "", path);
+    setPage(pageForPath(path));
+    window.scrollTo(0, 0);
+  };
+  const openPage = (name) => navigate(PAGES[name].path);
+  // "Back" returns to the screen this one was opened from; someone who arrived
+  // straight from a link goes to the homepage instead of leaving the site.
+  const goBack = () => (window.history.state?.inApp ? window.history.back() : navigate("/"));
+
+  useEffect(() => {
+    const onPopState = () => setPage(pageForPath(window.location.pathname));
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  // Someone already signed in has no use for the log in and sign up screens,
+  // including right after they've used one.
+  useEffect(() => {
+    if (!user || (page !== "login" && page !== "signup")) return;
+    window.history.replaceState({}, "", "/" + window.location.search);
+    setPage(null);
+  }, [user, page]);
+
+  useEffect(() => {
+    if (bioHandle) return; // the public bio page sets its own
+    document.title = PAGES[page]?.title || "PostKey — Branded social posts for real estate agents";
+  }, [page, bioHandle]);
 
   // Keep the address bar in step with the open tool. Only signed-in tool
   // screens touch it, and only from "/" or another tool path, so /u/handle,
@@ -124,7 +146,7 @@ function AppShell() {
     if (path !== "/" && !PATH_TOOLS[path]) return;
     const want = TOOL_PATHS[activeTool] || "/";
     if (path !== want) window.history.replaceState({}, "", want + window.location.search);
-  }, [activeTool, user, showHome]);
+  }, [activeTool, user, showHome, page]);
 
   // Consume a confirmation link. Runs regardless of whether anyone is signed
   // in on this device — the link is often opened from a phone's mail app,
@@ -186,14 +208,10 @@ function AppShell() {
   // Which marketing/auth screen (if any) is currently on screen, for the
   // pageview beacon below — matches KNOWN_PATHS in functions/api/track.mjs.
   const marketingPage =
-    bioHandle || resetParams || loading || (adminRoute && user?.isAdmin)
+    bioHandle || resetParams || loading || (adminRoute && user?.isAdmin) || page === "notfound"
       ? null
-      : showAbout
-      ? "about"
-      : legalView
-      ? legalView
-      : !user && authView
-      ? authView
+      : page && !(user && (page === "login" || page === "signup"))
+      ? page
       : !user || showHome
       ? "home"
       : null;
@@ -205,8 +223,30 @@ function AppShell() {
   // Shared by every entry point (logged-out homepage, standalone "go home"
   // link, the About page itself) so "Get Started"/"Log in" always resolve
   // the same way regardless of which screen they were clicked from.
-  const goGetStarted = () => { setShowAbout(false); setShowHome(false); setLegalView(null); if (!user) setAuthView("signup"); };
-  const goLogIn = () => { setShowAbout(false); setShowHome(false); setLegalView(null); if (!user) setAuthView("login"); };
+  const goGetStarted = () => { setShowHome(false); navigate(user ? "/" : PAGES.signup.path); };
+  const goLogIn = () => { setShowHome(false); navigate(user ? "/" : PAGES.login.path); };
+
+  const homePage = (
+    <HomePage
+      onGetStarted={goGetStarted}
+      onLogIn={goLogIn}
+      onAbout={() => openPage("about")}
+      onPrivacy={() => openPage("privacy")}
+      onTerms={() => openPage("terms")}
+    />
+  );
+  const authScreen = (
+    <AuthScreen
+      initialMode={page}
+      onBack={() => navigate("/")}
+      onModeChange={(mode) => {
+        window.history.replaceState(window.history.state, "", PAGES[mode].path);
+        setPage(mode);
+      }}
+      onPrivacy={() => openPage("privacy")}
+      onTerms={() => openPage("terms")}
+    />
+  );
 
   // Public Key Link page — no auth, no app chrome, renders before every
   // other gate (including the auth-loading screen) since it doesn't depend
@@ -221,29 +261,26 @@ function AppShell() {
         email={resetParams.email}
         token={resetParams.token}
         onDone={() => {
-          window.history.replaceState({}, "", window.location.pathname);
+          // The button says "Go to log in", so that's where it goes.
+          window.history.replaceState({}, "", PAGES.login.path);
+          setPage("login");
           setResetParams(null);
         }}
       />
     );
   }
 
+  // These pages read the same whether or not anyone is signed in, so they
+  // don't wait to find out.
+  if (page === "notfound") return <NotFoundPage onHome={() => navigate("/")} />;
+  if (page === "about") return <AboutPage onBack={goBack} onGetStarted={goGetStarted} onLogIn={goLogIn} />;
+  if (page === "privacy" || page === "terms") return <LegalPage variant={page} onBack={goBack} />;
+
   if (loading) {
     // A browser with no signed-in hint is almost certainly a new visitor, so
-    // show them the homepage now instead of a spinner while /api/auth/me
+    // show them the page now instead of a spinner while /api/auth/me
     // answers. If it turns out they are signed in, the app replaces it.
-    const plainHomepageVisit = !adminRoute && !verifyParams && !authView && !showAbout && !legalView;
-    if (plainHomepageVisit && !mightBeSignedIn()) {
-      return (
-        <HomePage
-          onGetStarted={goGetStarted}
-          onLogIn={goLogIn}
-          onAbout={() => setShowAbout(true)}
-          onPrivacy={() => setLegalView("privacy")}
-          onTerms={() => setLegalView("terms")}
-        />
-      );
-    }
+    if (!adminRoute && !verifyParams && !mightBeSignedIn()) return page ? authScreen : homePage;
     return <LoadingScreen />;
   }
 
@@ -251,47 +288,9 @@ function AppShell() {
     return <AdminDashboard onExit={exitAdmin} />;
   }
 
-  if (showAbout) {
-    return <AboutPage onBack={() => setShowAbout(false)} onGetStarted={goGetStarted} onLogIn={goLogIn} />;
-  }
+  if (!user) return page ? authScreen : homePage;
 
-  if (legalView) {
-    return <LegalPage variant={legalView} onBack={() => setLegalView(null)} />;
-  }
-
-  if (!user) {
-    if (!authView) {
-      return (
-        <HomePage
-          onGetStarted={goGetStarted}
-          onLogIn={goLogIn}
-          onAbout={() => setShowAbout(true)}
-          onPrivacy={() => setLegalView("privacy")}
-          onTerms={() => setLegalView("terms")}
-        />
-      );
-    }
-    return (
-      <AuthScreen
-        initialMode={authView}
-        onBack={() => setAuthView(null)}
-        onPrivacy={() => setLegalView("privacy")}
-        onTerms={() => setLegalView("terms")}
-      />
-    );
-  }
-
-  if (showHome) {
-    return (
-      <HomePage
-        onGetStarted={goGetStarted}
-        onLogIn={goLogIn}
-        onAbout={() => setShowAbout(true)}
-        onPrivacy={() => setLegalView("privacy")}
-        onTerms={() => setLegalView("terms")}
-      />
-    );
-  }
+  if (showHome) return homePage;
 
   if (brandKit && !brandKit.onboarded) return <OnboardingWizard />;
 
