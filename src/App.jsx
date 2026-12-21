@@ -88,21 +88,23 @@ function stripTrackingParams() {
   if (changed) window.history.replaceState({}, "", url.pathname + url.search + url.hash);
 }
 
-// Short path for the planner so it can be shared as postkeyapp.io/planner.
-function isPlannerPath() {
-  return window.location.pathname.replace(/\/+$/, "") === "/planner";
+// Short, shareable paths for the signed-in tools (postkeyapp.io/planner).
+const TOOL_PATHS = {
+  listings: "/listings",
+  community: "/local",
+  calendar: "/planner",
+  description: "/captions",
+  bio: "/bio",
+};
+const PATH_TOOLS = Object.fromEntries(Object.entries(TOOL_PATHS).map(([tool, path]) => [path, tool]));
+
+function currentPath() {
+  return window.location.pathname.replace(/\/+$/, "") || "/";
 }
 
 function AppShell() {
-  const [activeTool, setActiveTool] = useState(() => (isPlannerPath() ? "calendar" : "listings"));
+  const [activeTool, setActiveTool] = useState(() => PATH_TOOLS[currentPath().toLowerCase()] || "listings");
   useEffect(stripTrackingParams, []);
-  // Keep the address bar tidy: the planner lives at /planner, everything else
-  // at the root (only touching those two paths, not /u/... or /admin).
-  useEffect(() => {
-    const path = window.location.pathname.replace(/\/+$/, "") || "/";
-    if (activeTool === "calendar" && path === "/") window.history.replaceState({}, "", "/planner" + window.location.search);
-    else if (activeTool !== "calendar" && path === "/planner") window.history.replaceState({}, "", "/" + window.location.search);
-  }, [activeTool]);
   const [resetParams, setResetParams] = useState(getResetParams);
   const [bioHandle] = useState(getBioHandle);
   const [authView, setAuthView] = useState(null); // null (homepage) | "login" | "signup"
@@ -112,6 +114,17 @@ function AppShell() {
   const [adminRoute, setAdminRoute] = useState(isAdminPath);
   const [verifyParams] = useState(getVerifyParams);
   const { user, brandKit, loading, refresh } = useAuth();
+
+  // Keep the address bar in step with the open tool. Only signed-in tool
+  // screens touch it, and only from "/" or another tool path, so /u/handle,
+  // /admin and the logged-out homepage are never rewritten.
+  useEffect(() => {
+    if (!user || showHome) return;
+    const path = currentPath().toLowerCase();
+    if (path !== "/" && !PATH_TOOLS[path]) return;
+    const want = TOOL_PATHS[activeTool] || "/";
+    if (path !== want) window.history.replaceState({}, "", want + window.location.search);
+  }, [activeTool, user, showHome]);
 
   // Consume a confirmation link. Runs regardless of whether anyone is signed
   // in on this device — the link is often opened from a phone's mail app,
