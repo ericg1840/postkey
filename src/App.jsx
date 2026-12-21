@@ -66,6 +66,10 @@ function getVerifyParams() {
   return token && email ? { token, email } : null;
 }
 
+function getAuthError() {
+  return new URLSearchParams(window.location.search).get("authError");
+}
+
 function getBioHandle() {
   const m = window.location.pathname.match(/^\/u\/([^/]+)\/?$/);
   return m ? decodeURIComponent(m[1]) : null;
@@ -107,12 +111,13 @@ function AppShell() {
   useEffect(stripTrackingParams, []);
   const [resetParams, setResetParams] = useState(getResetParams);
   const [bioHandle] = useState(getBioHandle);
-  const [authView, setAuthView] = useState(null); // null (homepage) | "login" | "signup"
+  const [authView, setAuthView] = useState(() => (getAuthError() ? "login" : null)); // null (homepage) | "login" | "signup"
   const [showHome, setShowHome] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [legalView, setLegalView] = useState(null); // null | "privacy" | "terms"
   const [adminRoute, setAdminRoute] = useState(isAdminPath);
   const [verifyParams] = useState(getVerifyParams);
+  const [authError] = useState(getAuthError);
   const { user, brandKit, loading, refresh } = useAuth();
 
   // Keep the address bar in step with the open tool. Only signed-in tool
@@ -125,6 +130,13 @@ function AppShell() {
     const want = TOOL_PATHS[activeTool] || "/";
     if (path !== want) window.history.replaceState({}, "", want + window.location.search);
   }, [activeTool, user, showHome]);
+
+  // The Google sign-in callback redirects back here with ?authError=<code> on
+  // failure. The login screen shows the message; drop the code from the URL
+  // so refreshing doesn't re-show a stale error.
+  useEffect(() => {
+    if (authError) window.history.replaceState({}, "", window.location.pathname);
+  }, [authError]);
 
   // Consume a confirmation link. Runs regardless of whether anyone is signed
   // in on this device — the link is often opened from a phone's mail app,
@@ -274,6 +286,7 @@ function AppShell() {
     return (
       <AuthScreen
         initialMode={authView}
+        initialError={authError}
         onBack={() => setAuthView(null)}
         onPrivacy={() => setLegalView("privacy")}
         onTerms={() => setLegalView("terms")}

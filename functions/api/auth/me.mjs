@@ -11,6 +11,7 @@ export async function onRequestGet({ request, env }) {
   const userId = user.id;
 
   const [kit] = await db.sql`SELECT * FROM brand_kits WHERE user_id = ${userId}`;
+  const [account] = await db.sql`SELECT password_hash IS NOT NULL AS has_password FROM users WHERE id = ${userId}`;
   return json({
     user: {
       id: user.id,
@@ -18,6 +19,7 @@ export async function onRequestGet({ request, env }) {
       fullName: user.full_name,
       isAdmin: user.is_admin,
       emailVerified: !!user.email_verified_at,
+      hasPassword: account?.has_password !== false,
     },
     brandKit: kit
       ? {

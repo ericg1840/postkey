@@ -883,6 +883,11 @@ function AccountSection() {
         </a>
       )}
 
+      {user?.hasPassword === false ? (
+        <p className="font-body text-sm" style={{ color: UI.inkSoft }}>
+          You sign in with Google. To add a password too, log out and use “Forgot password?” on the login screen.
+        </p>
+      ) : (
       <form onSubmit={submit} className="grid gap-4">
         <h3 className="font-body text-sm font-semibold" style={{ color: UI.ink }}>Change password</h3>
         <Field label="CURRENT PASSWORD" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
@@ -899,6 +904,7 @@ function AccountSection() {
           {busy ? "Saving…" : "Update password"}
         </button>
       </form>
+      )}
 
       <SignOutEverywhere />
     </div>
