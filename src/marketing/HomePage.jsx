@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
-import { Key, Palette, Home, MapPin, MessageCircle, Calendar, Link2, ChevronRight, ChevronLeft, Check } from "lucide-react";
+import { Key, Palette, Home, MapPin, MessageCircle, Calendar, Link2, DoorOpen, ChevronRight, ChevronLeft, Check } from "lucide-react";
 import { AUTH } from "../auth/AuthShell.jsx";
 import { ACCENT_PRESETS, Logo } from "../shared.jsx";
 import { SUPPORT_EMAIL } from "../lib/contact.mjs";
+import { PageLink } from "./PageLink.jsx";
 
 const PRIMARY = ACCENT_PRESETS[1];
 const PINK = ACCENT_PRESETS[0];
@@ -499,7 +500,7 @@ export function HomePage({ onGetStarted, onLogIn, onAbout, onPrivacy, onTerms })
             <a href="#sizes" className="inline-flex items-center hover:opacity-100" style={navLink}>Sizes</a>
             <a href="#expect" className="inline-flex items-center hover:opacity-100" style={navLink}>What You Get</a>
             <a href="#how-it-works" className="inline-flex items-center hover:opacity-100" style={navLink}>How It Works</a>
-            {onAbout && <button onClick={onAbout} className="inline-flex items-center hover:opacity-100" style={navLink}>About</button>}
+            <PageLink page="about" onOpen={onAbout} className="inline-flex items-center hover:opacity-100" style={navLink}>About</PageLink>
           </nav>
           <div className="flex items-center gap-3 sm:gap-4 flex-shrink-0">
             <button onClick={onLogIn} className="inline-flex items-center whitespace-nowrap" style={navLink}>Log in</button>
@@ -635,6 +636,9 @@ export function HomePage({ onGetStarted, onLogIn, onAbout, onPrivacy, onTerms })
                 <KeyLinkVisual />
               </div>
             </Reveal>
+            <Reveal className="md:col-span-6 flex">
+              <Tile icon={DoorOpen} color={PRIMARY} title="Open House Kit." text="Turn a listing into a printable flyer and sign-in sheet with your branding. Download both as US Letter PDFs, with a QR code to your Key Link page on the flyer once you've set one up." className="flex-1" />
+            </Reveal>
           </div>
         </div>
       </section>
@@ -685,17 +689,9 @@ export function HomePage({ onGetStarted, onLogIn, onAbout, onPrivacy, onTerms })
             <div className="flex flex-wrap items-center gap-x-5">
               <a href="#examples" className="inline-flex items-center hover:underline" style={footLink}>Examples</a>
               <a href="#how-it-works" className="inline-flex items-center hover:underline" style={footLink}>How It Works</a>
-              {onAbout && <button onClick={onAbout} className="inline-flex items-center hover:underline" style={footLink}>About</button>}
-              {onPrivacy ? (
-                <button onClick={onPrivacy} className="inline-flex items-center hover:underline" style={footLink}>Privacy Policy</button>
-              ) : (
-                <a href="#" className="inline-flex items-center hover:underline" style={footLink}>Privacy Policy</a>
-              )}
-              {onTerms ? (
-                <button onClick={onTerms} className="inline-flex items-center hover:underline" style={footLink}>Terms of Service</button>
-              ) : (
-                <a href="#" className="inline-flex items-center hover:underline" style={footLink}>Terms of Service</a>
-              )}
+              <PageLink page="about" onOpen={onAbout} className="inline-flex items-center hover:underline" style={footLink}>About</PageLink>
+              <PageLink page="privacy" onOpen={onPrivacy} className="inline-flex items-center hover:underline" style={footLink}>Privacy Policy</PageLink>
+              <PageLink page="terms" onOpen={onTerms} className="inline-flex items-center hover:underline" style={footLink}>Terms of Service</PageLink>
               <a href={`mailto:${SUPPORT_EMAIL}`} className="inline-flex items-center hover:underline" style={footLink}>Contact & Support</a>
             </div>
           </div>

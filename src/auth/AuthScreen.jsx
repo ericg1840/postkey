@@ -65,7 +65,7 @@ function StepIndicator() {
   );
 }
 
-export function AuthScreen({ initialMode = "login", onBack, onPrivacy, onTerms }) {
+export function AuthScreen({ initialMode = "login", onBack, onModeChange, onPrivacy, onTerms }) {
   const { login, signup, requestPasswordReset } = useAuth();
   const [mode, setMode] = useState(initialMode); // login | signup | forgot
   const [fullName, setFullName] = useState("");
@@ -85,7 +85,10 @@ export function AuthScreen({ initialMode = "login", onBack, onPrivacy, onTerms }
   }, []);
   const turnstileFailed = useCallback(() => setError("The security check didn't load. Refresh the page and try again."), []);
 
-  const switchMode = (next) => { setMode(next); setError(""); setResetMessage(""); setTurnstileToken(""); };
+  const switchMode = (next) => {
+    setMode(next); setError(""); setResetMessage(""); setTurnstileToken("");
+    if (next !== "forgot") onModeChange?.(next); // "forgot" is part of /login
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -175,7 +178,7 @@ export function AuthScreen({ initialMode = "login", onBack, onPrivacy, onTerms }
           {error && <div className="font-body text-xs" style={{ color: "#C0392B" }}>{error}</div>}
 
           <button type="submit" disabled={busy} className="auth-cta">
-            {busy ? "Please wait…" : mode === "signup" ? "Get Started Free" : "Log in"}
+            {busy ? "Please wait…" : mode === "signup" ? "Get Started Free" : mode === "forgot" ? "Send reset link" : "Log in"}
           </button>
 
           {mode === "signup" && (

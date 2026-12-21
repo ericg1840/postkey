@@ -37,6 +37,7 @@ import * as bioVcard from "../functions/api/bio-vcard.mjs";
 import { sendErrorAlert } from "../functions/_lib/alerts.mjs";
 import { getDb } from "../functions/_lib/db.mjs";
 import { loadBioMeta, bioShareText, hasShareableHeadshot } from "../functions/_lib/bioMeta.mjs";
+import { PAGES, pageForPath } from "../src/lib/routes.mjs";
 
 // Every handler in functions/api/ has to be listed here by hand — one that
 // isn't falls through to the static site and silently serves index.html.
@@ -158,7 +159,8 @@ export function robotsTxt(origin) {
 const xmlEscape = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export function sitemapXml(origin, handles) {
-  const urls = ["/", ...handles.map((h) => `/u/${encodeURIComponent(h)}`)];
+  const indexed = ["about", "privacy", "terms"].map((name) => PAGES[name].path);
+  const urls = ["/", ...indexed, ...handles.map((h) => `/u/${encodeURIComponent(h)}`)];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`
     + urls.map((u) => `  <url><loc>${xmlEscape(origin + u)}</loc></url>`).join("\n")
     + "\n</urlset>\n";
@@ -194,6 +196,37 @@ export function absolutizeShareTags(response, request) {
         el.setAttribute("content", absolute);
       },
     });
+  }
+  return rewriter.transform(response);
+}
+
+// index.html is served for every address, so this gives each one what a
+// crawler should see: a 404 status for an address that doesn't exist (the
+// app draws its own "not found" screen), and a public page's own title and
+// description in place of the homepage's.
+export function applyPageMeta(response, request) {
+  const type = response.headers.get("content-type") || "";
+  if (response.status !== 200 || !type.includes("text/html")) return response;
+
+  const name = pageForPath(new URL(request.url).pathname);
+  if (name === "notfound") {
+    const headers = new Headers(response.headers);
+    headers.set("X-Robots-Tag", "noindex, nofollow");
+    return new Response(response.body, { status: 404, headers });
+  }
+
+  const page = PAGES[name];
+  if (!page || typeof HTMLRewriter === "undefined") return response;
+  const set = (value) => ({ element(el) { el.setAttribute("content", value); } });
+  const rewriter = new HTMLRewriter()
+    .on("title", { element(el) { el.setInnerContent(page.title); } })
+    .on('meta[property="og:title"]', set(page.title))
+    .on('meta[name="twitter:title"]', set(page.title));
+  if (page.description) {
+    rewriter
+      .on('meta[name="description"]', set(page.description))
+      .on('meta[property="og:description"]', set(page.description))
+      .on('meta[name="twitter:description"]', set(page.description));
   }
   return rewriter.transform(response);
 }
@@ -296,7 +329,8 @@ export default {
     // Not an API route — serve the built static site (index.html fallback
     // for client-side routing is handled by the `not_found_handling` setting
     // on the assets binding in wrangler.toml).
-    const response = await rewriteBioPage(await env.ASSETS.fetch(request), request, env);
+    const asset = applyPageMeta(await env.ASSETS.fetch(request), request);
+    const response = await rewriteBioPage(asset, request, env);
     const out = withSecurityHeaders(absolutizeShareTags(response, request));
     if (NOINDEX.test(pathname)) out.headers.set("X-Robots-Tag", "noindex, nofollow");
     return out;
