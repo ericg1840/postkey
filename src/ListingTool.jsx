@@ -2350,17 +2350,15 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
           </div>
 
           {/* RIGHT: PREVIEW */}
-          {/* Bounded to the visible area and scrollable inside it: the panel
-              (preview + social set) is taller than a laptop viewport, and a
-              sticky element taller than the screen pins its top and puts its
-              bottom permanently out of reach. Desktop only (md:): on a phone
-              it just made the review step a nested scroll box that cut off
-              the social set under the preview. */}
+          {/* One scrollbar: the page's. The column stretches to the height of
+              the form beside it, and only the preview and its buttons stick;
+              everything else sits below the sticky area so nothing is covered.
+              No height cap or inner scroll — the canvas shrinks to fit a short
+              window instead. */}
           <div
             ref={(el) => { sectionRefs.current[3] = el; }}
-            className={`${mobileStep === 3 ? "" : "hidden md:block"} md:sticky md:col-start-2 md:row-span-full md:max-h-[calc(100dvh-82px-3rem)] md:overflow-y-auto`}
+            className={`${mobileStep === 3 ? "" : "hidden md:block"} md:col-start-2 md:row-span-full md:self-stretch md:flex md:flex-col`}
             style={{
-              top: "calc(82px + 1.5rem)",
               scrollMarginTop: "calc(82px + 1.5rem)",
             }}
           >
@@ -2371,6 +2369,8 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
                 ← Back to Details &amp; Design
               </button>
             )}
+            <div className="md:flex-1">
+            <div className="md:sticky" style={{ top: "calc(82px + 1.5rem)" }}>
             <div className="rounded-2xl p-2.5 sm:p-6" style={{ background: UI.card, border: `2.5px solid ${UI.ink}` }}>
               <div className="flex items-center justify-between mb-2.5 sm:mb-4 flex-wrap gap-2">
                 <span className="font-body text-sm font-semibold" style={{ color: UI.ink }}>Preview</span>
@@ -2393,10 +2393,9 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
               <div className="rounded-lg border flex items-center justify-center p-2 sm:p-4" style={{ background: UI.stone, borderColor: UI.line }}>
                 <canvas
                   ref={canvasRef}
+                  className="w-full max-w-[480px] md:w-auto md:max-w-[min(100%,480px)] md:max-h-[max(240px,calc(100dvh-430px))]"
                   style={{
                     display: "block",
-                    width: "100%",
-                    maxWidth: "480px",
                     height: "auto",
                     borderRadius: "4px",
                     boxShadow: "0 20px 40px rgba(27,36,48,0.22)",
@@ -2445,6 +2444,9 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
                   setDraftId={setDraftId}
                 />
               </div>
+            </div>
+
+            </div>
             </div>
 
             {/* SOCIAL SET PREVIEW — under the preview card, same column */}

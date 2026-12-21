@@ -1512,23 +1512,16 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
           </div>
 
           {/* RIGHT: PREVIEW */}
-          {/* col-start-2/row-span-full matter as much as `sticky` here: the
-              grid is `items-start`, so without spanning the rows this column's
-              grid area is exactly as tall as the panel itself — leaving the
-              sticky element no room to travel, so it just scrolled away with
-              the page and the preview disappeared off the top.
-
-              The height cap is the other half. The panel (preview + share
-              card + social set) is taller than a laptop viewport, and a
-              sticky element taller than the screen pins its top and puts its
-              bottom permanently out of reach. Bounding it to the visible area
-              and letting it scroll inside keeps the graphic on screen and the
-              buttons reachable at any window height. */}
+          {/* RIGHT: PREVIEW */}
+          {/* One scrollbar: the page's. The column stretches to the height of
+              the form beside it, and only the preview and its buttons stick;
+              everything else sits below the sticky area so nothing is covered.
+              No height cap or inner scroll — the canvas shrinks to fit a short
+              window instead. */}
           <div
             ref={(el) => { sectionRefs.current[3] = el; }}
-            className={`${mobileStep === 3 ? "" : "hidden md:block"} md:sticky md:col-start-2 md:row-span-full md:max-h-[calc(100dvh-82px-3rem)] md:overflow-y-auto`}
+            className={`${mobileStep === 3 ? "" : "hidden md:block"} md:col-start-2 md:row-span-full md:self-stretch md:flex md:flex-col`}
             style={{
-              top: "calc(82px + 1.5rem)",
               scrollMarginTop: "calc(82px + 1.5rem)",
             }}
           >
@@ -1539,6 +1532,8 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
                 ← Back to Make It Yours
               </button>
             )}
+            <div className="md:flex-1">
+            <div className="md:sticky" style={{ top: "calc(82px + 1.5rem)" }}>
             <div className="rounded-2xl p-2.5 sm:p-6" style={{ background: UI.card, border: `2.5px solid ${UI.ink}` }}>
               <div className="flex items-center justify-between mb-2.5 sm:mb-4 flex-wrap gap-2">
                 <span className="font-body text-sm font-semibold" style={{ color: UI.ink }}>Preview</span>
@@ -1564,10 +1559,9 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
               <div className="rounded-lg border flex items-center justify-center p-2 sm:p-4" style={{ background: UI.stone, borderColor: UI.line }}>
                 <canvas
                   ref={canvasRef}
+                  className="w-full max-w-[480px] md:w-auto md:max-w-[min(100%,480px)] md:max-h-[max(240px,calc(100dvh-500px))]"
                   style={{
                     display: "block",
-                    width: "100%",
-                    maxWidth: "480px",
                     height: "auto",
                     borderRadius: "4px",
                     boxShadow: "0 20px 40px rgba(27,36,48,0.22)",
@@ -1641,10 +1635,12 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
               {downloadError && (
                 <p className="font-body text-xs mt-3" style={{ color: ERROR }}>{downloadError}</p>
               )}
+            </div>
+            </div>
+            </div>
 
-              <div className="mt-4">
-                <PrivacyBadge />
-              </div>
+            <div className="mt-4">
+              <PrivacyBadge />
             </div>
 
             <div className={mobileStep === 3 ? "mt-4 rounded-2xl border" : "hidden md:block mt-4 rounded-2xl border"} style={{ background: UI.card, borderColor: UI.line }}>
