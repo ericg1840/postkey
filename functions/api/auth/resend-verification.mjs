@@ -3,6 +3,7 @@ import { createVerifyToken, json } from "../../_lib/auth.mjs";
 import { checkRateLimit } from "../../_lib/rateLimit.mjs";
 import { sendVerificationEmail, verifyUrl } from "../../_lib/verifyEmail.mjs";
 import { logEvent } from "../../_lib/activity.mjs";
+import { appOrigin } from "../../_lib/origin.mjs";
 
 // Signed-in only: this sends mail to the address on the account, so the
 // session is what authorises it and there's no way to aim it at someone else.
@@ -27,7 +28,7 @@ export async function onRequestPost({ request, env }) {
     WHERE id = ${user.id}
   `;
 
-  const origin = new URL(request.url).origin;
+  const origin = appOrigin(env, request);
   try {
     await sendVerificationEmail(user.email, (user.full_name || "").split(/\s+/)[0] || "there", verifyUrl(origin, user.email, token), env);
   } catch (err) {

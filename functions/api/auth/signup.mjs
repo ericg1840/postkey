@@ -4,6 +4,7 @@ import { verifyUrl } from "../../_lib/verifyEmail.mjs";
 import { sendEmail, preheader, escapeHtml } from "../../_lib/email.mjs";
 import { logEvent } from "../../_lib/activity.mjs";
 import { checkRateLimit, getClientIp } from "../../_lib/rateLimit.mjs";
+import { appOrigin } from "../../_lib/origin.mjs";
 
 async function sendWelcomeEmail(toEmail, firstName, confirmUrl, env) {
   // Their own signup name, so it lands in the HTML body escaped — the plain
@@ -139,7 +140,7 @@ export async function onRequestPost({ request, env }) {
 
   try {
     const firstName = fullName.split(/\s+/)[0];
-    const origin = new URL(request.url).origin;
+    const origin = appOrigin(env, request);
     await sendWelcomeEmail(user.email, firstName, verifyUrl(origin, user.email, verify.token), env);
   } catch (err) {
     // Never let a flaky email provider block or fail an otherwise-successful
