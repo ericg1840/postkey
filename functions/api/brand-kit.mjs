@@ -16,6 +16,10 @@ function frameValue(value, min, max) {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null;
 }
 
+function text(value, max, fallback = "") {
+  return typeof value === "string" ? value.slice(0, max) : fallback;
+}
+
 export async function onRequestPut({ request, env }) {
   const auth = await requireUser(request, env);
   if (auth.error) return auth.error;
@@ -28,22 +32,21 @@ export async function onRequestPut({ request, env }) {
       return json({ error: "That image is too large. Try a smaller file." }, { status: 400 });
     }
   }
-  const {
-    agentName = "",
-    agentPhone = "",
-    agentEmail = "",
-    brokerageName = "",
-    brokerageCity = "",
-    officePhone = "",
-    website = "",
-    licenseNumber = "",
-    accentColor = "#E0298C",
-    scriptFont = "Dancing Script",
-    headshotUrl = null,
-    logoUrl = null,
-    onboarded,
-    profileReminderDismissed,
-  } = body;
+  const agentName = text(body.agentName, 120);
+  const agentPhone = text(body.agentPhone, 40);
+  const agentEmail = text(body.agentEmail, 254);
+  const brokerageName = text(body.brokerageName, 200);
+  const brokerageCity = text(body.brokerageCity, 120);
+  const officePhone = text(body.officePhone, 40);
+  const website = text(body.website, 300);
+  const licenseNumber = text(body.licenseNumber, 60);
+  const accentColor = text(body.accentColor, 40, "#E0298C");
+  const scriptFont = text(body.scriptFont, 60, "Dancing Script");
+  // Only strings: anything else would skip the size check above.
+  const headshotUrl = typeof body.headshotUrl === "string" ? body.headshotUrl : null;
+  const logoUrl = typeof body.logoUrl === "string" ? body.logoUrl : null;
+  const onboarded = typeof body.onboarded === "boolean" ? body.onboarded : null;
+  const profileReminderDismissed = typeof body.profileReminderDismissed === "boolean" ? body.profileReminderDismissed : null;
 
   const focusX = frameValue(body.headshotFocusX, 0, 1);
   const focusY = frameValue(body.headshotFocusY, 0, 1);
@@ -66,8 +69,8 @@ export async function onRequestPut({ request, env }) {
       headshot_focus_y = COALESCE(${focusY}, headshot_focus_y),
       headshot_zoom = COALESCE(${zoom}, headshot_zoom),
       logo_url = ${logoUrl},
-      onboarded = COALESCE(${onboarded ?? null}, onboarded),
-      profile_reminder_dismissed = COALESCE(${profileReminderDismissed ?? null}, profile_reminder_dismissed),
+      onboarded = COALESCE(${onboarded}, onboarded),
+      profile_reminder_dismissed = COALESCE(${profileReminderDismissed}, profile_reminder_dismissed),
       updated_at = NOW()
     WHERE user_id = ${userId}
   `;

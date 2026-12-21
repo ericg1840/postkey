@@ -1,6 +1,7 @@
 import { requireUser } from "../_lib/session.mjs";
 import { json } from "../_lib/auth.mjs";
 import { logEvent } from "../_lib/activity.mjs";
+import { checkRateLimit } from "../_lib/rateLimit.mjs";
 
 // Data-URL PNGs land here, same storage pattern as brand_kits' headshot/logo
 // — cap comfortably above what the canvas sizes in ListingTool actually
@@ -22,19 +23,28 @@ const MAX_THUMB_DATA_LENGTH = 400_000;
 // of history, so a normal user should never reach it.
 export const MAX_POSTS_PER_USER = 100;
 
-// Trims a user's history back to the newest MAX_POSTS_PER_USER rows and
-// returns how many were removed. Ordered by created_at with id as the
-// tiebreak so two posts saved in the same second still have a stable, and
-// correct, notion of which one is older.
-export async function pruneOldPosts(db, userId, max = MAX_POSTS_PER_USER) {
+// The row count alone still allowed 100 x 12MB per account, so the images
+// also share a size budget.
+export const MAX_IMAGE_BYTES_PER_USER = 200_000_000;
+
+// Trims a user's history back to what fits under both caps, newest first, and
+// returns how many rows were removed. The newest post is always kept. Ordered
+// by created_at with id as the tiebreak so two posts saved in the same second
+// still have a stable, and correct, notion of which one is older.
+export async function pruneOldPosts(db, userId, max = MAX_POSTS_PER_USER, maxBytes = MAX_IMAGE_BYTES_PER_USER) {
   const removed = await db.sql`
     DELETE FROM posts
      WHERE user_id = ${userId}
        AND id NOT IN (
-         SELECT id FROM posts
-          WHERE user_id = ${userId}
-          ORDER BY created_at DESC, id DESC
-          LIMIT ${max}
+         SELECT id FROM (
+           SELECT id,
+                  ROW_NUMBER() OVER newest AS position,
+                  SUM(OCTET_LENGTH(image_data)) OVER newest AS running_bytes
+             FROM posts
+            WHERE user_id = ${userId}
+           WINDOW newest AS (ORDER BY created_at DESC, id DESC)
+         ) ranked
+         WHERE position = 1 OR (position <= ${max} AND running_bytes <= ${maxBytes})
        )
     RETURNING id
   `;
@@ -88,6 +98,11 @@ export async function onRequestPost({ request, env }) {
   const auth = await requireUser(request, env);
   if (auth.error) return auth.error;
   const { userId, db } = auth;
+
+  // Each save is megabytes of writing, even though old ones get pruned.
+  if (!(await checkRateLimit(db, `post-save:user:${userId}`, { max: 60, windowMinutes: 60 }))) {
+    return json({ error: "Too many saves. Please try again later." }, { status: 429 });
+  }
 
   const body = await request.json().catch(() => null);
   if (!body) return json({ error: "Invalid request." }, { status: 400 });

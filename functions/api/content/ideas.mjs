@@ -1,6 +1,7 @@
 import { requireUser } from "../../_lib/session.mjs";
 import { json } from "../../_lib/auth.mjs";
 import { logEvent } from "../../_lib/activity.mjs";
+import { hasRoomForIdea, hasRoomForPost, MAX_CONTENT_IDEAS, PLAN_FULL } from "../../_lib/limits.mjs";
 
 const CATEGORIES = new Set(["community", "listing", "promo", "bts"]);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -48,6 +49,8 @@ export async function onRequestPatch({ request, env }) {
   `;
   if (!idea) return json({ error: "Idea not found." }, { status: 404 });
   if (idea.added_at) return json({ error: "Idea already added." }, { status: 400 });
+
+  if (!(await hasRoomForPost(db, userId))) return json({ error: PLAN_FULL }, { status: 409 });
 
   // The target date becomes the post's date, which the calendar places by
   // string match — so an idea with no usable date (none set, or saved before
@@ -97,6 +100,10 @@ export async function onRequestPost({ request, env }) {
   if (!title) return json({ error: "Title is required." }, { status: 400 });
   if (targetDate !== null && !DATE_RE.test(targetDate)) return json({ error: "Invalid date." }, { status: 400 });
   if (!CATEGORIES.has(category)) return json({ error: "Invalid category." }, { status: 400 });
+
+  if (!(await hasRoomForIdea(db, userId))) {
+    return json({ error: `You can keep ${MAX_CONTENT_IDEAS} ideas. Delete some to add more.` }, { status: 409 });
+  }
 
   const [row] = await db.sql`
     INSERT INTO content_ideas (user_id, title, category, target_date)

@@ -72,7 +72,7 @@ export async function onRequestPut({ request, env }) {
 
   // Only counts against the cap when it's a new draft — editing one you
   // already have must never fail because you're at the limit.
-  const [existing] = await db.sql`SELECT id FROM post_drafts WHERE user_id = ${userId} AND id = ${id}`;
+  const [existing] = await db.sql`SELECT id FROM post_drafts WHERE user_id = ${userId} AND id = ${id} AND deleted_at IS NULL`;
   if (!existing) {
     const [{ count }] = await db.sql`
       SELECT COUNT(*)::int AS count FROM post_drafts WHERE user_id = ${userId} AND deleted_at IS NULL

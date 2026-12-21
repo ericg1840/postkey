@@ -1,6 +1,7 @@
 import { requireUser } from "../_lib/session.mjs";
 import { json } from "../_lib/auth.mjs";
 import { logEvent } from "../_lib/activity.mjs";
+import { MAX_BIO_LINKS } from "../_lib/limits.mjs";
 
 const HANDLE_RE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 
@@ -86,6 +87,7 @@ export async function onRequestPut({ request, env }) {
   if (!mayPublish(user, handle)) {
     return json({ error: "Confirm your email to publish your page. You can resend the link from the banner in the app." }, { status: 403 });
   }
+  if (links.length > MAX_BIO_LINKS) return json({ error: `A page can have ${MAX_BIO_LINKS} links.` }, { status: 400 });
   for (const l of links) {
     if (!LINK_TYPES.has(l?.type)) return json({ error: "Invalid link type." }, { status: 400 });
   }
