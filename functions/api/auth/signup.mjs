@@ -1,21 +1,30 @@
 import { getDb } from "../../_lib/db.mjs";
 import { hashPassword, createSessionToken, createVerifyToken, sessionCookie, json, MAX_PASSWORD_LENGTH } from "../../_lib/auth.mjs";
 import { verifyUrl } from "../../_lib/verifyEmail.mjs";
-import { sendEmail, preheader, escapeHtml } from "../../_lib/email.mjs";
+import { sendEmail, preheader } from "../../_lib/email.mjs";
 import { logEvent } from "../../_lib/activity.mjs";
 import { checkRateLimit, getClientIp } from "../../_lib/rateLimit.mjs";
+import { verifyTurnstile } from "../../_lib/turnstile.mjs";
 
-async function sendWelcomeEmail(toEmail, firstName, confirmUrl, env) {
-  // Their own signup name, so it lands in the HTML body escaped — the plain
-  // text alternative below takes it raw, since there's no markup to break.
-  const safeName = escapeHtml(firstName);
+// A name is never a link or an address. Turning these down keeps them off
+// public pages and out of anything we send.
+const LINK_IN_NAME = /:\/\/|www\.|[<>@]|[\p{L}\p{N}-]\.(com|net|org|io|co|info|biz|xyz|app|link|ly|me|ru|cn|top|site|online|shop|click)(?![\p{L}\p{N}])/iu;
+
+export function nameHasLink(name) {
+  return LINK_IN_NAME.test(name);
+}
+
+// Deliberately carries nothing the person signing up typed: anyone can enter
+// someone else's address here, so this email must not be able to deliver a
+// stranger's words from our domain.
+export async function sendWelcomeEmail(toEmail, confirmUrl, env) {
   await sendEmail(
     {
       to: toEmail,
       subject: "Welcome to PostKey!",
       html: `
       <meta charset="utf-8">
-      ${preheader(`Set up your brand kit, ${safeName} &mdash; your first post is a couple of minutes away.`)}
+      ${preheader("Set up your brand kit &mdash; your first post is a couple of minutes away.")}
       <div style="background:#FDFBF7;padding:40px 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
         <div style="max-width:520px;margin:0 auto;background:#FFFFFF;border-radius:16px;overflow:hidden;border:1px solid #EAE4D8;">
           <div style="padding:40px 40px 8px;text-align:center;">
@@ -29,7 +38,7 @@ async function sendWelcomeEmail(toEmail, firstName, confirmUrl, env) {
                 <td style="padding-left:12px;font-family:Georgia,'Times New Roman',serif;font-size:21px;font-weight:700;color:#1B2430;">PostKey</td>
               </tr>
             </table>
-            <p style="margin:0 0 18px;font-size:15px;color:#1B2430;text-align:left;">Hey ${safeName},</p>
+            <p style="margin:0 0 18px;font-size:15px;color:#1B2430;text-align:left;">Hey there,</p>
             <p style="margin:0 0 28px;font-size:15px;line-height:1.6;color:#1B2430;text-align:left;">
               Welcome to PostKey! We built this so you never have to stare at a blank screen wondering what to post &mdash; set up your brand once, and every graphic comes out looking like you.
             </p>
@@ -60,7 +69,7 @@ async function sendWelcomeEmail(toEmail, firstName, confirmUrl, env) {
         <p style="text-align:center;color:#9AA3B2;font-size:12px;margin:24px 0 0;">PostKey &middot; Branded social graphics for real estate agents</p>
       </div>
     `,
-      text: `Hey ${firstName},
+      text: `Hey there,
 
 Welcome to PostKey! We built this so you never have to stare at a blank screen wondering what to post -- set up your brand once, and every graphic comes out looking like you.
 
@@ -93,6 +102,7 @@ export async function onRequestPost({ request, env }) {
   if (password.length > MAX_PASSWORD_LENGTH) return json({ error: `Password must be ${MAX_PASSWORD_LENGTH} characters or fewer.` }, { status: 400 });
   if (!fullName) return json({ error: "Enter your name." }, { status: 400 });
   if (fullName.length > 120) return json({ error: "That name is too long." }, { status: 400 });
+  if (nameHasLink(fullName)) return json({ error: "Enter your name without links or email addresses." }, { status: 400 });
 
   const db = getDb(env);
 
@@ -101,6 +111,12 @@ export async function onRequestPost({ request, env }) {
   const ip = getClientIp(request);
   if (!(await checkRateLimit(db, `signup:ip:${ip}`, { max: 8, windowMinutes: 60 }))) {
     return json({ error: "Too many signups from this connection. Please try again later." }, { status: 429 });
+  }
+
+  // After the rate limit (so it also caps calls to Turnstile) and before the
+  // account lookup (so a bot can't use this to test which emails exist).
+  if (!(await verifyTurnstile({ env, request, token: body?.turnstileToken, action: "signup", ip }))) {
+    return json({ error: "Couldn't confirm you're human. Please try again." }, { status: 403 });
   }
 
   const existing = await db.sql`SELECT id FROM users WHERE email = ${email}`;
@@ -138,9 +154,8 @@ export async function onRequestPost({ request, env }) {
   const token = createSessionToken(user.id, env);
 
   try {
-    const firstName = fullName.split(/\s+/)[0];
     const origin = new URL(request.url).origin;
-    await sendWelcomeEmail(user.email, firstName, verifyUrl(origin, user.email, verify.token), env);
+    await sendWelcomeEmail(user.email, verifyUrl(origin, user.email, verify.token), env);
   } catch (err) {
     // Never let a flaky email provider block or fail an otherwise-successful
     // signup — but a silent failure here is invisible to everyone (no error

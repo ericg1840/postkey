@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { User, Mail, Lock, Eye, EyeOff } from "lucide-react";
-import { useAuth } from "./AuthContext.jsx";
+import { api, useAuth } from "./AuthContext.jsx";
+import { TurnstileWidget } from "./TurnstileWidget.jsx";
 import { AUTH, AUTH_BLUE, AuthShell, AuthField } from "./AuthShell.jsx";
 import { ACCENT_PRESETS } from "../shared.jsx";
 
@@ -75,7 +76,16 @@ export function AuthScreen({ initialMode = "login", onBack }) {
   const [busy, setBusy] = useState(false);
   const [resetMessage, setResetMessage] = useState("");
 
-  const switchMode = (next) => { setMode(next); setError(""); setResetMessage(""); };
+  // Null until the server says the bot check is on.
+  const [siteKey, setSiteKey] = useState(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    api("/api/auth/config").then((c) => setSiteKey(c.turnstileSiteKey)).catch(() => {});
+  }, []);
+  const turnstileFailed = useCallback(() => setError("The security check didn't load. Refresh the page and try again."), []);
+
+  const switchMode = (next) => { setMode(next); setError(""); setResetMessage(""); setTurnstileToken(""); };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -86,12 +96,18 @@ export function AuthScreen({ initialMode = "login", onBack }) {
         const data = await requestPasswordReset(email);
         setResetMessage(data.message);
       } else if (mode === "signup") {
-        await signup(email, password, fullName);
+        if (siteKey && !turnstileToken) {
+          setError("Please wait for the security check to finish.");
+          return;
+        }
+        await signup(email, password, fullName, turnstileToken);
       } else {
         await login(email, password);
       }
     } catch (err) {
       setError(err.message);
+      setTurnstileToken("");
+      setAttempt((n) => n + 1);
     } finally {
       setBusy(false);
     }
@@ -150,6 +166,10 @@ export function AuthScreen({ initialMode = "login", onBack }) {
             <button type="button" onClick={() => switchMode("forgot")} className="press-fx font-body text-xs -mt-1 flex items-center justify-end px-1" style={{ color: AUTH.muted, minHeight: 44 }}>
               Forgot password?
             </button>
+          )}
+
+          {mode === "signup" && siteKey && (
+            <TurnstileWidget key={attempt} siteKey={siteKey} action="signup" onToken={setTurnstileToken} onError={turnstileFailed} />
           )}
 
           {error && <div className="font-body text-xs" style={{ color: "#C0392B" }}>{error}</div>}
