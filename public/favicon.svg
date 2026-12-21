@@ -1,22 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-15 -15 220 225">
-  <rect x="-15" y="-15" width="220" height="225" rx="34" fill="#FDFBF7"/>
-  <circle cx="80" cy="64" r="32" fill="none" stroke="#1B2430" stroke-width="8"/>
-  <circle cx="58" cy="110" r="15" fill="#1B2430"/>
-  <circle cx="58" cy="110" r="6" fill="#FBFAF6"/>
-  <polygon points="54,121 62,121 62,138 72,138 72,146 62,146 62,152 70,152 70,160 54,160" fill="#1B2430"/>
-  <g transform="rotate(-10 114 116)">
-    <rect x="94" y="96" width="40" height="40" rx="10" fill="#E0298C"/>
-    <circle cx="114" cy="116" r="9" fill="none" stroke="#FBFAF6" stroke-width="3"/>
-    <circle cx="114" cy="116" r="2.6" fill="#FBFAF6"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" rx="200" fill="#0043FF"/>
+  <g transform="rotate(45 512 512) translate(-10 0)">
+    <path fill="#FFFFFF" fill-rule="evenodd" d="M330 352a160 160 0 1 0 0 320a160 160 0 1 0 0-320zM330 452a60 60 0 1 1 0 120a60 60 0 1 1 0-120z"/>
+    <rect x="470" y="477" width="360" height="70" rx="12" fill="#FFFFFF"/>
+    <rect x="715" y="530" width="52" height="110" rx="10" fill="#FFFFFF"/>
+    <rect x="795" y="530" width="52" height="80" rx="10" fill="#FFFFFF"/>
   </g>
-  <g transform="rotate(9 130 138)">
-    <rect x="110" y="118" width="40" height="40" rx="10" fill="#F3743A"/>
-    <polygon points="124,127 124,149 142,138" fill="#FBFAF6"/>
-  </g>
-  <g transform="rotate(-5 116 164)">
-    <rect x="92" y="140" width="48" height="48" rx="12" fill="#0043FF"/>
-    <rect x="105" y="155" width="22" height="4.5" rx="2.25" fill="#FBFAF6"/>
-    <rect x="105" y="164" width="22" height="4.5" rx="2.25" fill="#FBFAF6"/>
-    <rect x="105" y="173" width="14" height="4.5" rx="2.25" fill="#FBFAF6"/>
+  <path d="M368 432 C320 480 330 570 300 660" fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round"/>
+  <g transform="rotate(-12 290 740)">
+    <rect x="195" y="645" width="190" height="190" rx="44" fill="#E0298C"/>
+    <rect x="233" y="700" width="114" height="18" rx="9" fill="#FFFFFF"/>
+    <rect x="233" y="739" width="114" height="18" rx="9" fill="#FFFFFF"/>
+    <rect x="233" y="778" width="70" height="18" rx="9" fill="#FFFFFF"/>
   </g>
 </svg>
