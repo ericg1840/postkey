@@ -48,12 +48,14 @@ function readImageFile(file) {
  * @param logo      useAgentAsset state; same
  * @param accentColor the brand kit color, or "" for the neutral theme
  * @param website   the brand kit website, printed by the modern template
+ * @param schedule  { date, start, end } entered on the Listing tool's Open
+ *                  House post type; only the starting values here
  * @param missing   labels of listing fields still on example values
  */
-export default function OpenHouseKit({ listing, photos, headshot, logo, accentColor, website = "", missing = [], onClose }) {
-  const [date, setDate] = useState("");
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
+export default function OpenHouseKit({ listing, photos, headshot, logo, accentColor, website = "", schedule = {}, missing = [], onClose }) {
+  const [date, setDate] = useState(schedule.date || "");
+  const [start, setStart] = useState(schedule.start || "");
+  const [end, setEnd] = useState(schedule.end || "");
   // Most Listing tool layouts don't ask for square footage, so it's
   // editable here, starting from whatever the tool has.
   const [sqft, setSqft] = useState(listing.sqft || "");

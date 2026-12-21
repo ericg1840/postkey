@@ -185,6 +185,9 @@ const DEFAULTS = {
   banner: "",
   highlight: "",
   listingDate: "",
+  openHouseDate: "",
+  openHouseStart: "",
+  openHouseEnd: "",
   address: "419 Tall Oaks Dr, Warminster",
   beds: "4",
   baths: "4",
@@ -2042,6 +2045,18 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
                   </label>
                 )}
 
+                {form.template === "open_house" && (
+                  <div className="mt-3">
+                    <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>OPEN HOUSE (optional)</span>
+                    <input type="date" className="input" aria-label="Open house date" value={form.openHouseDate} onChange={update("openHouseDate")} />
+                    <div className="grid grid-cols-2 gap-2 mt-2">
+                      <input type="time" className="input" aria-label="Open house start time" value={form.openHouseStart} onChange={update("openHouseStart")} />
+                      <input type="time" className="input" aria-label="Open house end time" value={form.openHouseEnd} onChange={update("openHouseEnd")} />
+                    </div>
+                    <span className="font-body text-xs block mt-1" style={{ color: UI.inkSoft }}>Carries over to your Open House Kit flyer and sign-in sheet.</span>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-3 gap-2 mt-3">
                   <label className="block">
                     <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>PRICE</span>
@@ -2524,6 +2539,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
             logo={logo}
             accentColor={brandKit?.accentColor || ""}
             website={brandKit?.website || ""}
+            schedule={{ date: form.openHouseDate, start: form.openHouseStart, end: form.openHouseEnd }}
             onClose={closeOpenHouseKit}
           />
         </Suspense>
