@@ -31,6 +31,7 @@ import * as adminAnalytics from "../functions/api/admin/analytics.mjs";
 import * as track from "../functions/api/track.mjs";
 import * as verifyEmail from "../functions/api/auth/verify-email.mjs";
 import * as resendVerification from "../functions/api/auth/resend-verification.mjs";
+import * as authConfig from "../functions/api/auth/config.mjs";
 import * as bioHeadshot from "../functions/api/bio-headshot.mjs";
 import * as bioVcard from "../functions/api/bio-vcard.mjs";
 import { sendErrorAlert } from "../functions/_lib/alerts.mjs";
@@ -41,6 +42,7 @@ import { loadBioMeta, bioShareText, hasShareableHeadshot } from "../functions/_l
 // isn't falls through to the static site and silently serves index.html.
 // test/routes.test.mjs checks the two stay in step.
 export const ROUTES = {
+  "/api/auth/config": { GET: authConfig.onRequestGet },
   "/api/auth/login": { POST: login.onRequestPost },
   "/api/auth/logout": { POST: logout.onRequestPost },
   "/api/auth/logout-all": { POST: logoutAll.onRequestPost },
@@ -90,7 +92,8 @@ export const ROUTES = {
 //   from fonts.googleapis.com, font files from fonts.gstatic.com).
 // - style-src needs 'unsafe-inline': React style props and the <style>
 //   blocks in App.jsx / shared.jsx / AuthShell.jsx are inline by design.
-//   script-src stays 'self' — there are no inline or external scripts.
+//   script-src is 'self' plus Turnstile, the sign-up bot check, which also
+//   draws itself in an iframe (frame-src). There are no inline scripts.
 // - img-src allows https: because listing photos (e.g. Zillow's og:image)
 //   and agents' logos/headshots are hosted off-origin, plus data:/blob:
 //   for uploaded photos the editors hold as object URLs and data URIs.
@@ -99,7 +102,8 @@ export const ROUTES = {
 export const SECURITY_HEADERS = {
   "Content-Security-Policy": [
     "default-src 'self'",
-    "script-src 'self'",
+    "script-src 'self' https://challenges.cloudflare.com",
+    "frame-src https://challenges.cloudflare.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",

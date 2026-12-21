@@ -10,6 +10,12 @@ const LISTING_STATUSES = new Set(["just_listed", "open_house", "under_contract",
 const NAME_SIZES = new Set(["sm", "md", "lg", "xl"]);
 const BUTTON_STYLES = new Set(["rounded", "pill", "square"]);
 
+// A handle is what makes a page public. Publishing on our domain takes a
+// confirmed email; editing links without a handle doesn't.
+export function mayPublish(user, handle) {
+  return !handle || !!user.email_verified_at;
+}
+
 export async function onRequestGet({ request, env }) {
   const auth = await requireUser(request, env);
   if (auth.error) return auth.error;
@@ -54,7 +60,7 @@ export async function onRequestGet({ request, env }) {
 export async function onRequestPut({ request, env }) {
   const auth = await requireUser(request, env);
   if (auth.error) return auth.error;
-  const { userId, db } = auth;
+  const { userId, user, db } = auth;
 
   const body = await request.json().catch(() => null);
   if (!body) return json({ error: "Invalid request." }, { status: 400 });
@@ -77,6 +83,9 @@ export async function onRequestPut({ request, env }) {
 
   if (handle && !HANDLE_RE.test(handle)) {
     return json({ error: "Handle can only use lowercase letters, numbers, and hyphens." }, { status: 400 });
+  }
+  if (!mayPublish(user, handle)) {
+    return json({ error: "Confirm your email to publish your page. You can resend the link from the banner in the app." }, { status: 403 });
   }
   if (links.length > MAX_BIO_LINKS) return json({ error: `A page can have ${MAX_BIO_LINKS} links.` }, { status: 400 });
   for (const l of links) {
