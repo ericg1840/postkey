@@ -230,6 +230,33 @@ function TextLink({ href, onClick, children, color = A.link, size = "1.0625rem" 
   );
 }
 
+// One word, one line, one link — a quick map of what PostKey does, shown
+// right under the hero so the product's breadth reads at a glance.
+const PILLARS = [
+  { icon: Home, color: PRIMARY, word: "Listings", line: "Just Listed, Just Sold and open house posts in eight layouts.", href: "#examples" },
+  { icon: MapPin, color: GREEN, word: "Local", line: "Market stats, tips and neighborhood spotlights between listings.", href: "#expect" },
+  { icon: Calendar, color: PURPLE, word: "Planner", line: "Plan your week or month and let auto-fill suggest the gaps.", href: "#expect" },
+  { icon: MessageCircle, color: ORANGE, word: "Captions", line: "Ready-to-post listing descriptions from a few details.", href: "#expect" },
+  { icon: Link2, color: PINK, word: "Bio", line: "One link for every profile, with your listings and contact info.", href: "#expect" },
+];
+
+function PillarRow() {
+  return (
+    <section aria-label="What PostKey does" className="pb-20 sm:pb-28">
+      <div className="max-w-5xl mx-auto px-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-x-6 gap-y-10">
+        {PILLARS.map((p, i) => (
+          <Reveal key={p.word} delay={i * 60}>
+            <p.icon size={28} color={p.color} strokeWidth={1.75} />
+            <h3 className="mt-3" style={{ ...HEADLINE, fontSize: "1.5rem", lineHeight: 1.15, letterSpacing: "-0.02em" }}>{p.word}</h3>
+            <p className="mt-2" style={{ color: A.muted, fontSize: "0.9375rem", lineHeight: 1.45 }}>{p.line}</p>
+            <TextLink href={p.href} size="0.9375rem">See how it works</TextLink>
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 // A phone frame around a feed post — the hero's product shot.
 function PhoneMock() {
   return (
@@ -511,7 +538,7 @@ export function HomePage({ onGetStarted, onLogIn, onAbout, onPrivacy, onTerms })
           </Reveal>
         </div>
 
-        <Reveal delay={150} className="relative max-w-5xl mx-auto px-6 pt-14 sm:pt-20 pb-20 sm:pb-28">
+        <Reveal delay={150} className="relative max-w-5xl mx-auto px-6 pt-14 sm:pt-20 pb-16 sm:pb-20">
           <div className="relative flex items-end justify-center">
             <div className="hidden lg:block absolute rounded-2xl overflow-hidden" style={{ width: "13rem", left: "8%", bottom: "16%", transform: "rotate(-6deg)", boxShadow: "0 30px 60px -20px rgba(0,0,0,0.3)" }}>
               <PostMock {...EXAMPLES[1].post} id="hero-left" aspect="9 / 16" />
@@ -523,6 +550,8 @@ export function HomePage({ onGetStarted, onLogIn, onAbout, onPrivacy, onTerms })
           </div>
         </Reveal>
       </section>
+
+      <PillarRow />
 
       {/* EXAMPLES */}
       <section id="examples" className="py-20 sm:py-28" style={{ background: A.alt, scrollMarginTop: 52 }}>
