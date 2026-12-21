@@ -622,10 +622,25 @@ export function BioEditorPage({ onSwitchTool, onGoHome }) {
               </div>
 
               {previewMode === "mobile" ? (
-                <div className="rounded-[2.4rem] border-4 p-2.5 shadow-2xl mx-auto" style={{ borderColor: "#1A1D22", background: "#1A1D22", maxWidth: 320 }}>
-                  <div className="w-24 h-5 rounded-full mx-auto mb-1" style={{ background: "#1A1D22" }} />
-                  <div className="rounded-[1.9rem] overflow-hidden min-h-[560px] flex" style={{ background: TOKENS.page }}>
-                    <PreviewContent {...{ name, headshotUrl: brandKit?.headshotUrl, links, handle: savedHandle, ...profile, ...previewExtras }} />
+                <div className="relative mx-auto" style={{ width: 280 }}>
+                  {/* side buttons */}
+                  <span className="absolute rounded-l-sm" style={{ left: -3, top: 84, width: 3, height: 22, background: "#2A2D32" }} />
+                  <span className="absolute rounded-l-sm" style={{ left: -3, top: 124, width: 3, height: 40, background: "#2A2D32" }} />
+                  <span className="absolute rounded-l-sm" style={{ left: -3, top: 174, width: 3, height: 40, background: "#2A2D32" }} />
+                  <span className="absolute rounded-r-sm" style={{ right: -3, top: 140, width: 3, height: 64, background: "#2A2D32" }} />
+                  <div
+                    className="relative rounded-[2.6rem] p-[7px] shadow-2xl"
+                    style={{ background: "#1A1D22", boxShadow: "0 0 0 2px #3A3F47, 0 20px 40px rgba(0,0,0,.25)" }}
+                  >
+                    <div className="relative rounded-[2.1rem] overflow-hidden" style={{ background: TOKENS.page, height: 500 }}>
+                      {/* dynamic island */}
+                      <div className="absolute left-1/2 -translate-x-1/2 rounded-full z-10" style={{ top: 8, width: 78, height: 22, background: "#000" }} />
+                      <div className="h-full overflow-y-auto flex" style={{ paddingTop: 34, scrollbarWidth: "none" }}>
+                        <PreviewContent {...{ name, headshotUrl: brandKit?.headshotUrl, links, handle: savedHandle, ...profile, ...previewExtras }} />
+                      </div>
+                      {/* home indicator */}
+                      <div className="absolute left-1/2 -translate-x-1/2 rounded-full z-10" style={{ bottom: 6, width: 90, height: 4, background: "rgba(0,0,0,.35)" }} />
+                    </div>
                   </div>
                 </div>
               ) : (
