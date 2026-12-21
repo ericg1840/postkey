@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { X, ChevronDown, Lock, Bookmark } from "lucide-react";
+import { X, ChevronDown, Lock, Bookmark, Lightbulb, RefreshCw } from "lucide-react";
 import { api } from "./auth/AuthContext.jsx";
 import { mergeDrafts } from "./lib/drafts.mjs";
 
@@ -102,6 +102,36 @@ export const UI = {
 };
 
 export const ACCENT = "#0043FF";
+
+// A single tip that advances each time the screen is opened (the position is
+// remembered per storage key), with a button to step through the rest.
+export function RotatingTip({ tips, storageKey }) {
+  const [index, setIndex] = useState(() => {
+    let last = -1;
+    try { last = Number(localStorage.getItem(storageKey)); if (!Number.isInteger(last)) last = -1; } catch { /* private mode */ }
+    return (last + 1) % tips.length;
+  });
+  useEffect(() => {
+    try { localStorage.setItem(storageKey, String(index)); } catch { /* private mode */ }
+  }, [storageKey, index]);
+  return (
+    <div className="flex items-start gap-2.5 rounded-xl px-3.5 py-3 mb-4 sm:mb-6" style={{ background: UI.stone, border: `1.5px solid ${UI.line}` }}>
+      <Lightbulb size={16} color={ACCENT} className="flex-shrink-0 mt-0.5" />
+      <p className="font-body text-sm flex-1" style={{ color: UI.ink }}>
+        <span className="font-bold">Tip: </span>{tips[index]}
+      </p>
+      <button
+        type="button"
+        onClick={() => setIndex((i) => (i + 1) % tips.length)}
+        className="press-fx flex items-center justify-center flex-shrink-0 rounded-lg"
+        style={{ width: 44, height: 44, margin: "-10px -8px -10px 0", color: UI.inkSoft }}
+        aria-label="Show another tip"
+      >
+        <RefreshCw size={14} />
+      </button>
+    </div>
+  );
+}
 export const ERROR = "#C0392B";
 export const PINK = "#E0298C"; // still used as a default post accent color, not app chrome
 export const PINK_PALE = "#F6C9E0";
