@@ -2350,17 +2350,13 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
           </div>
 
           {/* RIGHT: PREVIEW */}
-          {/* Bounded to the visible area and scrollable inside it: the panel
-              (preview + social set) is taller than a laptop viewport, and a
-              sticky element taller than the screen pins its top and puts its
-              bottom permanently out of reach. Desktop only (md:): on a phone
-              it just made the review step a nested scroll box that cut off
-              the social set under the preview. */}
+          {/* Not sticky and not a scroll box: the panel (preview + social set)
+              is taller than a laptop viewport, and a nested scroll window was
+              awkward to use. It flows with the page instead. */}
           <div
             ref={(el) => { sectionRefs.current[3] = el; }}
-            className={`${mobileStep === 3 ? "" : "hidden md:block"} md:sticky md:col-start-2 md:row-span-full md:max-h-[calc(100dvh-82px-3rem)] md:overflow-y-auto`}
+            className={`${mobileStep === 3 ? "" : "hidden md:block"} md:col-start-2 md:row-span-full`}
             style={{
-              top: "calc(82px + 1.5rem)",
               scrollMarginTop: "calc(82px + 1.5rem)",
             }}
           >

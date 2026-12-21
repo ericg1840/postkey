@@ -1512,23 +1512,13 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
           </div>
 
           {/* RIGHT: PREVIEW */}
-          {/* col-start-2/row-span-full matter as much as `sticky` here: the
-              grid is `items-start`, so without spanning the rows this column's
-              grid area is exactly as tall as the panel itself — leaving the
-              sticky element no room to travel, so it just scrolled away with
-              the page and the preview disappeared off the top.
-
-              The height cap is the other half. The panel (preview + share
-              card + social set) is taller than a laptop viewport, and a
-              sticky element taller than the screen pins its top and puts its
-              bottom permanently out of reach. Bounding it to the visible area
-              and letting it scroll inside keeps the graphic on screen and the
-              buttons reachable at any window height. */}
+          {/* Not sticky and not a scroll box: the panel (preview + social set)
+              is taller than a laptop viewport, and a nested scroll window was
+              awkward to use. It flows with the page instead. */}
           <div
             ref={(el) => { sectionRefs.current[3] = el; }}
-            className={`${mobileStep === 3 ? "" : "hidden md:block"} md:sticky md:col-start-2 md:row-span-full md:max-h-[calc(100dvh-82px-3rem)] md:overflow-y-auto`}
+            className={`${mobileStep === 3 ? "" : "hidden md:block"} md:col-start-2 md:row-span-full`}
             style={{
-              top: "calc(82px + 1.5rem)",
               scrollMarginTop: "calc(82px + 1.5rem)",
             }}
           >
