@@ -63,6 +63,9 @@ CREATE TABLE brand_kits (
   onboarded BOOLEAN NOT NULL DEFAULT false,
   profile_reminder_dismissed BOOLEAN NOT NULL DEFAULT false,
   headshot_url TEXT,
+  headshot_focus_x REAL NOT NULL DEFAULT 0.5,
+  headshot_focus_y REAL NOT NULL DEFAULT 0.15,
+  headshot_zoom REAL NOT NULL DEFAULT 1,
   logo_url TEXT,
   updated_at TIMESTAMP DEFAULT NOW(),
   -- link-in-bio page settings
