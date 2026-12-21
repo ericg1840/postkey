@@ -2,6 +2,7 @@ import { requireUser } from "../../_lib/session.mjs";
 import { json } from "../../_lib/auth.mjs";
 import { logEvent } from "../../_lib/activity.mjs";
 import { sendErrorAlert } from "../../_lib/alerts.mjs";
+import { hasRoomForPost, isPlannableMonth, PLAN_FULL } from "../../_lib/limits.mjs";
 
 const CATEGORIES = new Set(["community", "listing", "promo", "bts"]);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -75,7 +76,9 @@ export async function onRequestGet({ request, env, ctx }) {
   // that once), the calendar still loads the posts that do exist, and the
   // failure is logged and alerted on rather than taking the whole page down.
   try {
-    await generateRecurringPosts(db, userId, month);
+    if (isPlannableMonth(month) && (await hasRoomForPost(db, userId))) {
+      await generateRecurringPosts(db, userId, month);
+    }
   } catch (error) {
     const ref = crypto.randomUUID().slice(0, 8);
     console.error(`Recurring post generation failed [ref ${ref}]:`, error);
@@ -109,6 +112,8 @@ export async function onRequestPost({ request, env }) {
   if (!DATE_RE.test(date)) return json({ error: "Invalid date." }, { status: 400 });
   if (!title) return json({ error: "Title is required." }, { status: 400 });
   if (!CATEGORIES.has(category)) return json({ error: "Invalid category." }, { status: 400 });
+
+  if (!(await hasRoomForPost(db, userId))) return json({ error: PLAN_FULL }, { status: 409 });
 
   const [row] = await db.sql`
     INSERT INTO content_posts (user_id, date, title, category, status, source)

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MAX_POSTS_PER_USER, pruneOldPosts } from "../functions/api/posts.mjs";
+import { MAX_IMAGE_BYTES_PER_USER, MAX_POSTS_PER_USER, pruneOldPosts } from "../functions/api/posts.mjs";
 
 // Stands in for the Neon tagged-template `sql`, capturing the query text and
 // the bound parameters so the pruning query can be asserted on without a
@@ -36,19 +36,19 @@ test("pruneOldPosts scopes the delete to one user and keeps the newest", async (
   // Both the DELETE and the "which ones to keep" subquery must be scoped to
   // the user — a missing filter on either one would delete other people's
   // posts, which is the failure worth a test.
-  assert.deepEqual(values, [42, 42, MAX_POSTS_PER_USER]);
+  assert.deepEqual(values, [42, 42, MAX_POSTS_PER_USER, MAX_IMAGE_BYTES_PER_USER]);
 
   // Newest-first with a deterministic tiebreak: without the id, two posts
   // saved in the same second could order arbitrarily and the wrong one gets
   // dropped.
   assert.match(text, /ORDER BY created_at DESC, id DESC/);
-  assert.match(text, /LIMIT/);
+  assert.match(text, /position = 1 OR \(position <= \? AND running_bytes <= \?\)/);
 });
 
 test("pruneOldPosts honours an explicit max", async () => {
   const db = stubDb();
   await pruneOldPosts(db, 42, 5);
-  assert.deepEqual(db.calls[0].values, [42, 42, 5]);
+  assert.deepEqual(db.calls[0].values, [42, 42, 5, MAX_IMAGE_BYTES_PER_USER]);
 });
 
 test("the cap leaves room for months of normal use", () => {

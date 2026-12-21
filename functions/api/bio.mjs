@@ -1,6 +1,7 @@
 import { requireUser } from "../_lib/session.mjs";
 import { json } from "../_lib/auth.mjs";
 import { logEvent } from "../_lib/activity.mjs";
+import { MAX_BIO_LINKS } from "../_lib/limits.mjs";
 
 const HANDLE_RE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 
@@ -77,6 +78,7 @@ export async function onRequestPut({ request, env }) {
   if (handle && !HANDLE_RE.test(handle)) {
     return json({ error: "Handle can only use lowercase letters, numbers, and hyphens." }, { status: 400 });
   }
+  if (links.length > MAX_BIO_LINKS) return json({ error: `A page can have ${MAX_BIO_LINKS} links.` }, { status: 400 });
   for (const l of links) {
     if (!LINK_TYPES.has(l?.type)) return json({ error: "Invalid link type." }, { status: 400 });
   }

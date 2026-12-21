@@ -1,5 +1,6 @@
 import { requireUser } from "../../_lib/session.mjs";
 import { json } from "../../_lib/auth.mjs";
+import { hasRoomForTopic, MAX_RECURRING_TOPICS } from "../../_lib/limits.mjs";
 
 const CATEGORIES = new Set(["community", "listing", "promo", "bts"]);
 
@@ -43,6 +44,10 @@ export async function onRequestPost({ request, env }) {
   }
   if (!title) return json({ error: "Title is required." }, { status: 400 });
   if (!CATEGORIES.has(category)) return json({ error: "Invalid category." }, { status: 400 });
+
+  if (!(await hasRoomForTopic(db, userId))) {
+    return json({ error: `You can have ${MAX_RECURRING_TOPICS} recurring topics. Delete one to add another.` }, { status: 409 });
+  }
 
   const [row] = await db.sql`
     INSERT INTO content_recurring_topics (user_id, day_of_month, title, category)
