@@ -3,6 +3,7 @@ import { createVerifyToken, json } from "../../_lib/auth.mjs";
 import { checkRateLimit } from "../../_lib/rateLimit.mjs";
 import { sendVerificationEmail, verifyUrl } from "../../_lib/verifyEmail.mjs";
 import { logEvent } from "../../_lib/activity.mjs";
+import { appOrigin } from "../../_lib/origin.mjs";
 
 // Signed-in only: this sends mail to the address on the account, so the
 // session is what authorises it and there's no way to aim it at someone else.
@@ -17,7 +18,7 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "We've sent that a few times already — check your spam folder, or try again later." }, { status: 429 });
   }
 
-  const [user] = await db.sql`SELECT id, email, full_name, email_verified_at FROM users WHERE id = ${userId}`;
+  const [user] = await db.sql`SELECT id, email, email_verified_at FROM users WHERE id = ${userId}`;
   if (!user) return json({ error: "Not signed in." }, { status: 401 });
   if (user.email_verified_at) return json({ ok: true, alreadyVerified: true });
 
@@ -27,9 +28,9 @@ export async function onRequestPost({ request, env }) {
     WHERE id = ${user.id}
   `;
 
-  const origin = new URL(request.url).origin;
+  const origin = appOrigin(env, request);
   try {
-    await sendVerificationEmail(user.email, (user.full_name || "").split(/\s+/)[0] || "there", verifyUrl(origin, user.email, token), env);
+    await sendVerificationEmail(user.email, verifyUrl(origin, user.email, token), env);
   } catch (err) {
     console.error("Verification email failed", err);
     await logEvent(db, user.id, "verification_email_failed", { error: err.message }).catch(() => {});

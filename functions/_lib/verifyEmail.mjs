@@ -1,4 +1,4 @@
-import { sendEmail, preheader, escapeHtml } from "./email.mjs";
+import { sendEmail, preheader } from "./email.mjs";
 
 // The link the welcome and resend emails both point at. App.jsx picks these
 // params up on load and posts them to /api/auth/verify-email.
@@ -6,8 +6,7 @@ export function verifyUrl(origin, email, token) {
   return `${origin}/?verifyToken=${token}&verifyEmail=${encodeURIComponent(email)}`;
 }
 
-export async function sendVerificationEmail(toEmail, firstName, url, env) {
-  const safeName = escapeHtml(firstName);
+export async function sendVerificationEmail(toEmail, url, env) {
   await sendEmail(
     {
       to: toEmail,
@@ -25,7 +24,7 @@ export async function sendVerificationEmail(toEmail, firstName, url, env) {
               </tr>
             </table>
             <p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#1B2430;">
-              Hi ${safeName}, confirm this is your email address so we can reach you about your account &mdash; password resets included.
+              Hi there, confirm this is your email address so we can reach you about your account &mdash; password resets included.
             </p>
             <div style="text-align:center;margin:0 0 16px;">
               <a href="${url}" style="display:inline-block;background:#0043FF;color:#FFFFFF;font-weight:700;font-size:15px;text-decoration:none;padding:14px 36px;border-radius:999px;">
@@ -41,7 +40,7 @@ export async function sendVerificationEmail(toEmail, firstName, url, env) {
         <p style="text-align:center;color:#9AA3B2;font-size:12px;margin:24px 0 0;">PostKey &middot; Branded social graphics for real estate agents</p>
       </div>
     `,
-      text: `Hi ${firstName}, confirm this is your email address so we can reach you about your account -- password resets included.
+      text: `Hi there, confirm this is your email address so we can reach you about your account -- password resets included.
 
 Confirm your email: ${url}
 

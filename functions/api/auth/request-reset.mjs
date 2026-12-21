@@ -3,6 +3,7 @@ import { createResetToken, json } from "../../_lib/auth.mjs";
 import { sendEmail, preheader, escapeHtml } from "../../_lib/email.mjs";
 import { checkRateLimit, getClientIp } from "../../_lib/rateLimit.mjs";
 import { SUPPORT_EMAIL } from "../../../src/lib/contact.mjs";
+import { appOrigin } from "../../_lib/origin.mjs";
 
 export function resetEmail(toEmail, resetUrl) {
   const address = escapeHtml(toEmail);
@@ -87,7 +88,7 @@ export async function onRequestPost({ request, env }) {
     WHERE id = ${user.id}
   `;
 
-  const origin = new URL(request.url).origin;
+  const origin = appOrigin(env, request);
   const resetUrl = `${origin}/?resetToken=${token}&resetEmail=${encodeURIComponent(email)}`;
 
   // A send failure gets the same generic response as everything else: an
