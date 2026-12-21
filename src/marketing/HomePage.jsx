@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Key, Palette, Home, MapPin, MessageCircle, Calendar, Link2, ChevronRight, ChevronLeft, Check } from "lucide-react";
 import { AUTH } from "../auth/AuthShell.jsx";
 import { ACCENT_PRESETS, Logo } from "../shared.jsx";
+import { SUPPORT_EMAIL } from "../lib/contact.mjs";
 
 const PRIMARY = ACCENT_PRESETS[1];
 const PINK = ACCENT_PRESETS[0];
@@ -695,7 +696,7 @@ export function HomePage({ onGetStarted, onLogIn, onAbout, onPrivacy, onTerms })
               ) : (
                 <a href="#" className="inline-flex items-center hover:underline" style={footLink}>Terms of Service</a>
               )}
-              <a href="mailto:support@postkey.app" className="inline-flex items-center hover:underline" style={footLink}>Contact & Support</a>
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="inline-flex items-center hover:underline" style={footLink}>Contact & Support</a>
             </div>
           </div>
         </div>

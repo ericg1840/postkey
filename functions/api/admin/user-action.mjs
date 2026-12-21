@@ -3,6 +3,7 @@ import { createResetToken, json } from "../../_lib/auth.mjs";
 import { sendEmail, preheader, escapeHtml } from "../../_lib/email.mjs";
 import { logEvent } from "../../_lib/activity.mjs";
 import { appOrigin } from "../../_lib/origin.mjs";
+import { deleteAccount } from "../../_lib/deleteAccount.mjs";
 
 const VALID_TIERS = new Set(["free", "paid"]);
 const TIER_MONTHLY_CENTS = { free: 0, paid: 1900 };
@@ -94,10 +95,7 @@ export async function onRequestPost({ request, env }) {
     if (body?.confirmEmail !== targetUser.email) {
       return json({ error: "Confirmation email didn't match." }, { status: 400 });
     }
-    await logEvent(db, userId, "account_deleted", { email: targetUser.email, deletedByAdmin: true });
-    // Every other table (subscriptions, brand_kits, bio_links, posts) has
-    // ON DELETE CASCADE on user_id, so removing the row here is enough.
-    await db.sql`DELETE FROM users WHERE id = ${userId}`;
+    await deleteAccount(db, userId, targetUser.email);
     return json({ ok: true });
   }
 

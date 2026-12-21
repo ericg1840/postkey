@@ -1,6 +1,7 @@
 import { getDb } from "../_lib/db.mjs";
 import { decodeHeadshot } from "../_lib/bioMeta.mjs";
 import { buildVCard } from "../_lib/vcard.mjs";
+import { allowPublicRead } from "../_lib/rateLimit.mjs";
 
 // Past this the photo is dropped rather than bloating the contact card —
 // headshots are downscaled to 640px on upload, so a real one is well under.
@@ -23,6 +24,7 @@ export async function onRequestGet({ request, env }) {
   if (!/^[a-z0-9-]{1,40}$/.test(handle)) return new Response("Not found", { status: 404 });
 
   const db = getDb(env);
+  if (!(await allowPublicRead(db, request, "bio-vcard"))) return new Response("Too many requests", { status: 429 });
   const [kit] = await db.sql`
     SELECT k.agent_name, k.agent_phone, k.agent_email, k.website, k.license_number,
            k.bio_brokerage, k.brokerage_name, k.headshot_url, k.bio_show_contact, k.bio_show_license

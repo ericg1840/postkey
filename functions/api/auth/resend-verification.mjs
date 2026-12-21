@@ -18,7 +18,7 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "We've sent that a few times already — check your spam folder, or try again later." }, { status: 429 });
   }
 
-  const [user] = await db.sql`SELECT id, email, full_name, email_verified_at FROM users WHERE id = ${userId}`;
+  const [user] = await db.sql`SELECT id, email, email_verified_at FROM users WHERE id = ${userId}`;
   if (!user) return json({ error: "Not signed in." }, { status: 401 });
   if (user.email_verified_at) return json({ ok: true, alreadyVerified: true });
 
@@ -30,7 +30,7 @@ export async function onRequestPost({ request, env }) {
 
   const origin = appOrigin(env, request);
   try {
-    await sendVerificationEmail(user.email, (user.full_name || "").split(/\s+/)[0] || "there", verifyUrl(origin, user.email, token), env);
+    await sendVerificationEmail(user.email, verifyUrl(origin, user.email, token), env);
   } catch (err) {
     console.error("Verification email failed", err);
     await logEvent(db, user.id, "verification_email_failed", { error: err.message }).catch(() => {});

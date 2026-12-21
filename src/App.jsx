@@ -271,7 +271,14 @@ function AppShell() {
         />
       );
     }
-    return <AuthScreen initialMode={authView} onBack={() => setAuthView(null)} />;
+    return (
+      <AuthScreen
+        initialMode={authView}
+        onBack={() => setAuthView(null)}
+        onPrivacy={() => setLegalView("privacy")}
+        onTerms={() => setLegalView("terms")}
+      />
+    );
   }
 
   if (showHome) {
