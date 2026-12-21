@@ -2523,6 +2523,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
             headshot={headshot}
             logo={logo}
             accentColor={brandKit?.accentColor || ""}
+            website={brandKit?.website || ""}
             onClose={closeOpenHouseKit}
           />
         </Suspense>
