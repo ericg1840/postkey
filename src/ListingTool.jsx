@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback, lazy, Suspense } from "react";
 import {
-  Download, Facebook, Image as ImageIcon, ChevronDown,
+  Download, Facebook, Image as ImageIcon, ChevronDown, ChevronLeft, ChevronRight,
   HandCoins, Home, DoorOpen, Tag, Handshake, Calendar, Lightbulb, Check, Sparkles,
 } from "lucide-react";
 import {
@@ -18,6 +18,9 @@ import { LISTING_TIPS } from "./lib/tips.mjs";
 import { useAuth, api } from "./auth/AuthContext.jsx";
 import { parsePlannedListing, exampleFieldsInUse } from "./lib/listingPost.mjs";
 import { postFileBase } from "./lib/localPost.mjs";
+import { carouselSlides, extraPhotosLeft, slideName } from "./lib/carousel.mjs";
+import { drawListingSlide } from "./listingSlides.mjs";
+import { CarouselEditor, useCarouselPhotos } from "./CarouselEditor.jsx";
 
 // The Open House Kit (flyer + sign-in sheet PDFs) loads only when opened,
 // so its PDF library never weighs on the Listing tool itself.
@@ -181,6 +184,8 @@ const ctaForLayout = (cta, layout) => {
 const DEFAULTS = {
   layout: "bold",
   aspect: "square",
+  carousel: false,
+  closingLine: "",
   ...templateFields("sold"),
   banner: "",
   highlight: "",
@@ -403,6 +408,14 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
   const photo3 = useUploadedImage();
   const headshot = useAgentAsset(DEFAULT_HEADSHOT_URL, "Headshot", brandKit?.headshotUrl, headshotFrameFromKit(brandKit));
   const logo = useAgentAsset(DEFAULT_LOGO_URL, "Brokerage logo", brandKit?.logoUrl);
+
+  const carousel = useCarouselPhotos();
+  const slotPhotos = [photo, photo2, photo3];
+  const hasPhoto = slotPhotos.map((p) => !!p.img);
+  const slides = form.carousel ? carouselSlides(form, hasPhoto, carousel.photos) : [{ type: "cover" }];
+  // Clamped on read: removing a photo or changing design can shorten the set.
+  const [pickedSlide, setPickedSlide] = useState(0);
+  const slideIndex = Math.min(pickedSlide, slides.length - 1);
 
   const update = makeFieldUpdater(setForm);
 
@@ -1675,11 +1688,19 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
     else drawBoldLayout(ctx, w, h);
   };
 
+  const drawSlide = (canvas, aspectKey, slide) => {
+    if (slide.type === "cover") { drawToCanvas(canvas, aspectKey); return; }
+    const { w, h } = ASPECTS[aspectKey];
+    canvas.width = w; canvas.height = h;
+    const slidePhoto = slide.extraId ? carousel.photos.find((p) => p.id === slide.extraId) : slotPhotos[slide.slot];
+    drawListingSlide(canvas.getContext("2d"), { w, h, form, slide, photo: slidePhoto, headshot, logo });
+  };
+
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    drawToCanvas(canvas, form.aspect);
-  }, [form, photo.img, photo.focus, photo.zoom, photo2.img, photo3.img, headshot.img, headshot.frame, logo.img]);
+    drawSlide(canvas, form.aspect, slides[slideIndex]);
+  }, [form, photo.img, photo.focus, photo.zoom, photo2.img, photo3.img, headshot.img, headshot.frame, logo.img, carousel.photos, slideIndex]);
 
   useEffect(() => { if (fontsReady) draw(); }, [draw, fontsReady]);
 
@@ -1838,9 +1859,53 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
 
   const [downloadingAll, setDownloadingAll] = useState(false);
 
+  // Phones get every file in one share sheet (Save Images / Photos): a burst
+  // of separate downloads mostly doesn't work there, and iOS opens each image
+  // in a tab instead. If sharing isn't possible or is refused, fall back to
+  // the downloads, staggered so browsers don't treat the burst as an attack.
+  const saveFiles = async (files) => {
+    if (isMobileDevice() && navigator.canShare?.({ files })) {
+      try {
+        await navigator.share({ files });
+        return;
+      } catch (e) {
+        if (e?.name === "AbortError") return;
+      }
+    }
+    for (const file of files) {
+      downloadBlob(file, file.name);
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  };
+
+  // Every slide, numbered in posting order. JPEG because these are mostly
+  // photos: it's what the platforms convert to anyway, and it encodes fast
+  // enough that a phone still allows the share sheet to open afterwards.
+  const downloadSlides = async () => {
+    setDownloading(true);
+    setDownloadError("");
+    const base = fileBase();
+    const offscreen = document.createElement("canvas");
+    try {
+      const files = [];
+      for (const [i, slide] of slides.entries()) {
+        drawSlide(offscreen, form.aspect, slide);
+        if (i === 0) savePostToHistory(offscreen);
+        const blob = await new Promise((resolve, reject) => {
+          offscreen.toBlob((b) => (b ? resolve(b) : reject(new Error("export failed"))), "image/jpeg", 0.94);
+        });
+        files.push(new File([blob], `${base}-${String(i + 1).padStart(2, "0")}.jpg`, { type: "image/jpeg" }));
+      }
+      await saveFiles(files);
+    } catch {
+      setDownloadError(canvasBlockedMessage("download"));
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   // Generates every size back-to-back onto an offscreen canvas instead of
-  // making the user pick one size up front — a small stagger between each
-  // download keeps browsers from treating the burst as a popup attack.
+  // making the user pick one size up front.
   const downloadAllSizes = async () => {
     setDownloadingAll(true);
     setDownloadError("");
@@ -1858,22 +1923,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
         files.push(new File([blob], `${base}-${aspectKey}.png`, { type: "image/png" }));
       }
 
-      // Phones get every size in one share sheet (Save Images / Photos):
-      // a burst of separate downloads mostly doesn't work there, and iOS
-      // opens each image in a tab instead. If sharing isn't possible or is
-      // refused, fall back to the downloads.
-      if (isMobileDevice() && navigator.canShare?.({ files })) {
-        try {
-          await navigator.share({ files });
-          return;
-        } catch (e) {
-          if (e?.name === "AbortError") return;
-        }
-      }
-      for (const file of files) {
-        downloadBlob(file, file.name);
-        await new Promise((r) => setTimeout(r, 400));
-      }
+      await saveFiles(files);
     } catch {
       setDownloadError(canvasBlockedMessage("download"));
     } finally {
@@ -1899,11 +1949,12 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
     form,
     DEFAULTS,
     [
-      ...(form.layout === "modern" ? [] : ["address"]),
+      ...(form.layout === "modern" && !form.carousel ? [] : ["address"]),
       "price",
+      ...(form.carousel && form.layout !== "roundup" ? ["sqft"] : []),
       ...(form.layout === "roundup" ? ["address2", "price2", "address3", "price3"] : []),
     ],
-  ).map((key) => ({ address: "address", price: "price", address2: "listing 2 address", price2: "listing 2 price", address3: "listing 3 address", price3: "listing 3 price" })[key]);
+  ).map((key) => ({ address: "address", price: "price", sqft: "square footage", address2: "listing 2 address", price2: "listing 2 price", address3: "listing 3 address", price3: "listing 3 price" })[key]);
 
   const chooseTemplate = (key) => {
     applyTemplate(key);
@@ -2028,9 +2079,19 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
                 </div>
               )}
 
+              <CarouselEditor
+                form={form}
+                setForm={setForm}
+                carousel={carousel}
+                slideCount={slides.length}
+                photosLeft={extraPhotosLeft(form, hasPhoto, carousel.photos)}
+                onShowPhoto={(id) => { const i = slides.findIndex((s) => s.extraId === id); if (i > 0) setPickedSlide(i); }}
+                onShowContact={() => setPickedSlide(slides.length - 1)}
+              />
+
               <div className="rounded-2xl p-4 sm:p-5 mt-5" style={{ background: UI.card, border: `2px solid ${UI.ink}` }}>
                 <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>LISTING DETAILS</span>
-                {form.layout !== "modern" && (
+                {(form.layout !== "modern" || form.carousel) && (
                   <label className="block">
                     <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>ADDRESS</span>
                     <input className="input" value={form.address} onChange={update("address")} />
@@ -2072,7 +2133,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
                   </label>
                 </div>
 
-                {(form.layout === "editorial" || form.layout === "modern" || form.layout === "spotlight") && (
+                {(["editorial", "modern", "spotlight"].includes(form.layout) || (form.carousel && form.layout !== "roundup")) && (
                   <label className="block mt-3">
                     <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>SQFT</span>
                     <input className="input" value={form.sqft} onChange={update("sqft")} />
@@ -2403,6 +2464,20 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
                 />
               </div>
 
+              {form.carousel && (
+                <div className="flex items-center justify-center gap-3 mt-2.5">
+                  <button type="button" onClick={() => setPickedSlide(slideIndex - 1)} disabled={slideIndex === 0} className="press-fx flex items-center justify-center rounded-lg disabled:opacity-30" style={{ border: `1.5px solid ${UI.line}`, width: 44, height: 44 }} aria-label="Previous slide">
+                    <ChevronLeft size={17} color={UI.ink} />
+                  </button>
+                  <span className="font-body text-xs font-semibold text-center truncate" style={{ color: UI.ink, width: 180 }} aria-live="polite">
+                    {slideIndex + 1} of {slides.length} · {slideName(slides[slideIndex])}
+                  </span>
+                  <button type="button" onClick={() => setPickedSlide(slideIndex + 1)} disabled={slideIndex === slides.length - 1} className="press-fx flex items-center justify-center rounded-lg disabled:opacity-30" style={{ border: `1.5px solid ${UI.line}`, width: 44, height: 44 }} aria-label="Next slide">
+                    <ChevronRight size={17} color={UI.ink} />
+                  </button>
+                </div>
+              )}
+
               {exampleFields.length > 0 && (
                 <div className="flex items-start gap-2 rounded-lg p-2.5 mt-2.5 sm:mt-4 font-body text-xs" role="status" style={{ background: mixWithWhite("#E8792E", 0.88), color: UI.ink }}>
                   <span className="flex-1">
@@ -2413,23 +2488,25 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
                   </button>
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-2 mt-2.5 sm:mt-4">
+              <div className={`grid ${form.carousel ? "" : "grid-cols-2"} gap-2 mt-2.5 sm:mt-4`}>
                 <button
-                  onClick={downloadImage}
+                  onClick={form.carousel ? downloadSlides : downloadImage}
                   disabled={downloading}
                   className="press-fx rounded-lg font-body font-bold text-sm flex items-center justify-center gap-2 transition hover:opacity-90 disabled:opacity-60"
                   style={{ minHeight: 44, background: ACCENT, color: WHITE, border: `2.5px solid ${UI.ink}`, boxShadow: `3px 3px 0 ${UI.ink}` }}
                 >
-                  <Download size={16} /> {downloading ? "Preparing…" : "Download"}
+                  <Download size={16} /> {downloading ? "Preparing…" : form.carousel ? `Download ${slides.length} slides` : "Download"}
                 </button>
-                <button
+                {/* Facebook sharing sends one image, so a carousel is saved
+                    first and posted from the photo library. */}
+                {!form.carousel && <button
                   onClick={shareToFacebook}
                   disabled={sharingFacebook}
                   className="press-fx rounded-lg font-body font-bold text-sm flex items-center justify-center gap-2 transition hover:opacity-90 disabled:opacity-60"
                   style={{ minHeight: 44, background: "#1877F2", color: WHITE, border: `2.5px solid ${UI.ink}`, boxShadow: `3px 3px 0 ${UI.ink}` }}
                 >
                   <Facebook size={16} /> {sharingFacebook ? "Preparing…" : "Share to Facebook"}
-                </button>
+                </button>}
               </div>
               {downloadError && (
                 <p className="font-body text-xs mt-2" style={{ color: ERROR }}>{downloadError}</p>
@@ -2460,7 +2537,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
                   <h3 className="font-body text-base font-semibold flex items-center gap-2" style={{ color: UI.ink }}>
                     Download your complete social set
                   </h3>
-                  <p className="font-body text-xs mt-1" style={{ color: UI.inkSoft }}>We'll generate multiple sizes for all your platforms.</p>
+                  <p className="font-body text-xs mt-1" style={{ color: UI.inkSoft }}>{form.carousel ? "Your cover slide in every size." : "We'll generate multiple sizes for all your platforms."}</p>
                 </div>
                 <ChevronDown size={18} style={{ color: UI.inkSoft, transform: showSocialSetPreview ? "rotate(180deg)" : "none", transition: "transform 0.15s", flexShrink: 0 }} />
               </button>
