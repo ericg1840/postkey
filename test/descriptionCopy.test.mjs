@@ -158,3 +158,10 @@ test("output is deterministic for a given form and variant", () => {
   assert.equal(buildDescription(DEFAULTS, 5), buildDescription(DEFAULTS, 5));
   assert.equal(buildFacebookPost(DEFAULTS, 5), buildFacebookPost(DEFAULTS, 5));
 });
+
+test("a mobile home is called one, in every tone", () => {
+  for (const tone of TONES) {
+    const text = Array.from({ length: 9 }, (_, v) => buildDescription({ ...DEFAULTS, propertyType: "mobile", tone }, v)).join("\n");
+    assert.match(text, /3,028 sq ft mobile home\b/, tone);
+  }
+});

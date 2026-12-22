@@ -12,6 +12,7 @@ export const PROPERTY_NOUNS = {
   condo: "condo",
   townhome: "townhome",
   multi: "multi-family property",
+  mobile: "mobile home",
 };
 
 export const DEFAULTS = {
