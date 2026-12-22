@@ -21,9 +21,9 @@ const CATEGORIES = {
 };
 const CATEGORY_KEYS = PLAN_CATEGORY_KEYS;
 // Only these categories map to a tool PostKey can actually build the
-// post in — Promo/Behind-the-scenes have nowhere to hand off to yet.
-const HANDOFF_TOOL = { listing: "listings", buyer: "community", seller: "community", community: "community" };
-const HANDOFF_FIELD = { listing: "address", buyer: "subject", seller: "subject", community: "subject" };
+// post in — Promo has nowhere to hand off to yet.
+const HANDOFF_TOOL = { listing: "listings", buyer: "community", seller: "community", community: "community", bts: "community" };
+const HANDOFF_FIELD = { listing: "address", buyer: "subject", seller: "subject", community: "subject", bts: "subject" };
 
 function pad2(n) { return String(n).padStart(2, "0"); }
 function toDateKey(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }

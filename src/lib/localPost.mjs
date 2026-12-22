@@ -12,6 +12,10 @@ export const LOCAL_STYLE_LABELS = {
   checklist: "Checklist",
   quote: "Quote Card",
   poll: "This or That",
+  steps: "Step by Step",
+  myth: "Myth vs. Fact",
+  qa: "Q&A",
+  schedule: "Schedule",
 };
 
 // Keeps at most `max` wrapped lines, ending the last kept one with "…" when
@@ -23,6 +27,11 @@ export function ellipsizeLines(lines, max) {
   return kept;
 }
 
+// A "one per line" field as its non-empty lines, at most `max` of them.
+export function listLines(text, max) {
+  return (text || "").split("\n").map((s) => s.trim()).filter(Boolean).slice(0, max);
+}
+
 // What a post is about, in words — for the downloaded file's name, the Post
 // Library entry and a saved draft's label. Only some styles use the subject
 // field; the rest would otherwise all be named after whatever was left in it
@@ -32,6 +41,7 @@ export function postTitle(form) {
     case "testimonial": return form.clientName ? `${form.clientName} review` : "Client testimonial";
     case "quote": return form.quoteEyebrow || (form.quoteText || "").trim().split(/\s+/).slice(0, 6).join(" ");
     case "poll": return form.pollHeadline || [form.optionA, form.optionB].filter(Boolean).join(" vs ");
+    case "qa": return form.question || "";
     default: return form.subject || "";
   }
 }
