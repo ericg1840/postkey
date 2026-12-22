@@ -13,6 +13,9 @@ import {
 } from "./shared.jsx";
 import { useAuth, api } from "./auth/AuthContext.jsx";
 import { LOCAL_STYLE_LABELS, ellipsizeLines, postTitle, postFileBase, clientTypeLabel } from "./lib/localPost.mjs";
+import { IDEA_GROUPS } from "./lib/postIdeas.mjs";
+import { LOCAL_STARTERS, STYLE_EXAMPLES, isExampleText, starterFor, withStyleExample } from "./lib/localTemplates.mjs";
+import { drawSteps, drawMyth, drawQA, drawSchedule } from "./localLayouts.mjs";
 
 function drawStarPath(ctx, cx, cy, r) {
   const spikes = 5;
@@ -57,7 +60,7 @@ function drawHouseIcon(ctx, x, y, size, color) {
   ctx.strokeRect(x + size * 0.2, y + size * 0.5, size * 0.6, size * 0.42);
 }
 
-// Four kinds of community goodwill posts — each just changes the headline,
+// Topics for the card layout — each just changes the headline,
 // script word, corner badge, and the placeholder copy in the body field.
 const TEMPLATES = {
   spotlight: {
@@ -130,6 +133,66 @@ const TEMPLATES = {
     bodyLabel: "WHY IT'S TRENDING",
     bodyPlaceholder: "Soft neutrals, natural wood tones, and curved furniture — the “cozy but clean” look buyers keep asking for.",
   },
+  meet_agent: {
+    label: "Meet Your Realtor",
+    word1: "Meet Your",
+    script: "Realtor!",
+    badge: "Nice to\nmeet you!\n{agent}",
+    subjectLabel: "YOUR INTRO",
+    subjectPlaceholder: "Hi, I'm Your Name",
+    bodyLabel: "ABOUT YOU",
+    bodyPlaceholder: "Share how you got into real estate, what you love about it and one thing people don't expect.",
+  },
+  behind_scenes: {
+    label: "Behind the Scenes",
+    word1: "Behind the",
+    script: "Scenes!",
+    badge: "A peek inside\nthe job with\n{agent}",
+    subjectLabel: "THE MOMENT",
+    subjectPlaceholder: "Closing Day",
+    bodyLabel: "WHAT'S HAPPENING",
+    bodyPlaceholder: "Final walkthrough, a stack of signatures, then the best part: handing over the keys.",
+  },
+  guess_price: {
+    label: "Guess the Price",
+    word1: "Guess the",
+    script: "Price!",
+    badge: "Play along\nwith\n{agent}",
+    subjectLabel: "THE HOME",
+    subjectPlaceholder: "0 Bed, 0 Bath in Your Town",
+    bodyLabel: "HOW TO PLAY",
+    bodyPlaceholder: "Drop your best guess in the comments. I'll share the answer tomorrow!",
+  },
+  anniversary: {
+    label: "Home Anniversary",
+    word1: "Happy",
+    script: "Homeiversary!",
+    badge: "Cheers\nfrom\n{agent}",
+    subjectLabel: "THE MILESTONE",
+    subjectPlaceholder: "0 Years in Their Home",
+    bodyLabel: "YOUR MESSAGE",
+    bodyPlaceholder: "Congratulate your clients and share a favorite memory from their home search.",
+  },
+  new_business: {
+    label: "New Business",
+    word1: "Now",
+    script: "Open!",
+    badge: "Spotted\nby\n{agent}",
+    subjectLabel: "BUSINESS NAME",
+    subjectPlaceholder: "Business Name",
+    bodyLabel: "WHAT'S NEW",
+    bodyPlaceholder: "Say what just opened, where to find it and what you're trying first.",
+  },
+  park: {
+    label: "Parks & Outdoors",
+    word1: "Get",
+    script: "Outside!",
+    badge: "A favorite\nspot from\n{agent}",
+    subjectLabel: "PARK OR TRAIL NAME",
+    subjectPlaceholder: "Park Name",
+    bodyLabel: "WHY YOU LOVE IT",
+    bodyPlaceholder: "Share your favorite trail, the best time to go and where to park.",
+  },
 };
 
 // Visual structures a post can take — independent of TEMPLATES above, which
@@ -143,7 +206,15 @@ const STYLES = {
   checklist: { label: LOCAL_STYLE_LABELS.checklist, description: "Headline card + checkmarks" },
   quote: { label: LOCAL_STYLE_LABELS.quote, description: "Big pull-quote + your message" },
   poll: { label: LOCAL_STYLE_LABELS.poll, description: "Two-option compare card" },
+  steps: { label: LOCAL_STYLE_LABELS.steps, description: "Numbered how-to under a photo" },
+  myth: { label: LOCAL_STYLE_LABELS.myth, description: "Set the record straight" },
+  qa: { label: LOCAL_STYLE_LABELS.qa, description: "A question and your answer" },
+  schedule: { label: LOCAL_STYLE_LABELS.schedule, description: "Events, weekends or your day" },
 };
+
+const LIST_LAYOUTS = { steps: drawSteps, myth: drawMyth, qa: drawQA, schedule: drawSchedule };
+// Layouts with no place for a photo.
+const NO_PHOTO_STYLES = new Set(["poll", "myth", "qa"]);
 
 const DEFAULTS = {
   template: "spotlight",
@@ -166,6 +237,11 @@ const DEFAULTS = {
   pollHeadline: "Which Kitchen Style Do You Love?",
   optionA: "Open Concept",
   optionB: "Defined Rooms",
+  ...LOCAL_STARTERS["Understanding closing costs"].fields,
+  mythLabel: STYLE_EXAMPLES.myth.mythLabel,
+  mythText: STYLE_EXAMPLES.myth.mythText,
+  factLabel: STYLE_EXAMPLES.myth.factLabel,
+  factText: STYLE_EXAMPLES.myth.factText,
   agentName: "Your Name, Realtor",
   agentPhone: "(555) 123-4567",
   agentEmail: "you@example.com",
@@ -176,6 +252,26 @@ const DEFAULTS = {
   accentColor: "#0F9D58",
   scriptFont: "Dancing Script",
 };
+
+// Text the layouts' shared fields start out with, for telling an untouched
+// form from an edited one (see withStyleExample).
+const DEFAULT_TEXT = [DEFAULTS, ...Object.values(TEMPLATES).map((t) => ({ subject: t.subjectPlaceholder }))];
+
+// Ready-made templates by planner category. Property marketing is left out:
+// those posts are made in the Listings tool.
+const STARTER_GROUPS = IDEA_GROUPS
+  .map((g) => ({ ...g, ideas: g.ideas.filter(starterFor) }))
+  .filter((g) => g.ideas.length > 0);
+
+// The form values a ready-made template sets.
+function starterForm(starter, agentName) {
+  const topic = starter.template && TEMPLATES[starter.template];
+  return {
+    style: starter.style,
+    ...(topic ? { template: starter.template, word1: topic.word1, script: topic.script, badgeText: topic.badge.replace("{agent}", firstNameOf(agentName)) } : null),
+    ...starter.fields,
+  };
+}
 
 // "Local Spotlight" for a card (its topic), "Market Stats" etc. otherwise.
 function postTypeLabel(form) {
@@ -197,6 +293,9 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
     const draftHandoffId = peekDraftHandoff();
     const draft = draftHandoffId ? loadPostDrafts().find((d) => d.id === draftHandoffId && d.tool === "community") : null;
     const handoff = draft ? null : peekPostHandoff("community");
+    // A planned post still named after a library idea opens as that idea's
+    // ready-made template.
+    const starter = handoff ? starterFor(handoff.value) : null;
     return {
       ...DEFAULTS,
       agentName,
@@ -210,7 +309,7 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
       accentColor: brandKit?.accentColor || DEFAULTS.accentColor,
       scriptFont: brandKit?.scriptFont || DEFAULTS.scriptFont,
       badgeText: DEFAULTS.badgeText.replace("{agent}", firstNameOf(agentName)),
-      ...(handoff ? { [handoff.field]: handoff.value } : null),
+      ...(starter ? starterForm(starter, agentName) : handoff ? { [handoff.field]: handoff.value } : null),
       ...(draft ? draft.form : null),
     };
   });
@@ -242,7 +341,8 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
       // topic's example too — otherwise a Recipe post kept "The Kettle &
       // Vine" as its recipe name. Anything the agent typed is left alone.
       const prev = TEMPLATES[f.template];
-      const untouched = prev && f.subject === prev.subjectPlaceholder && f.body === prev.bodyPlaceholder;
+      const untouched = prev && (f.subject === prev.subjectPlaceholder || isExampleText("subject", f.subject))
+        && (f.body === prev.bodyPlaceholder || isExampleText("body", f.body));
       return {
         ...f,
         template: key,
@@ -656,14 +756,18 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
 
     const badgeR = w * 0.075;
     const badgeCX = w / 2, badgeCY = splitY0 + splitH / 2;
-    const optionMaxW = w / 2 - badgeR - w * 0.06;
+    // Options are centered in their half, so clearing the badge on one side
+    // means the same margin on the other.
+    const optionMaxW = (w / 4 - badgeR - w * 0.02) * 2;
 
     let optionSize = w * 0.052;
     ctx.font = `800 ${optionSize}px "Playfair Display", serif`;
     const wrapOption = (text) => wrapText(ctx, (text || "").toUpperCase(), optionMaxW);
     let aLines = wrapOption(form.optionA);
     let bLines = wrapOption(form.optionB);
-    while ((aLines.length > 3 || bLines.length > 3) && optionSize > w * 0.026) {
+    // A single long word can't wrap, so it has to shrink clear of the badge.
+    const tooWide = () => [...aLines, ...bLines].some((l) => ctx.measureText(l).width > optionMaxW);
+    while ((aLines.length > 3 || bLines.length > 3 || tooWide()) && optionSize > w * 0.026) {
       optionSize *= 0.92;
       ctx.font = `800 ${optionSize}px "Playfair Display", serif`;
       aLines = wrapOption(form.optionA);
@@ -698,6 +802,22 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
     ctx.fillText("VS", badgeCX, badgeCY + badgeR * 0.3);
     ctx.textAlign = "left";
 
+    drawContactBand(ctx, w, h - contactH, contactH, form, headshot, logo);
+  };
+
+  // The layouts in localLayouts.mjs, given the area above the contact band.
+  const drawListLayout = (draw, ctx, w, h, values = form) => {
+    const contactH = Math.min(w, h) * 0.145;
+    const drawPhoto = (x, y, pw, ph) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, pw, ph);
+      ctx.clip();
+      if (photo.img) drawCover(ctx, photo.img, x, y, pw, ph, photo.focus.x, photo.focus.y, photo.zoom);
+      else drawEmptyPhotoBackdrop(ctx, pw, ph);
+      ctx.restore();
+    };
+    draw(ctx, { w, h: h - contactH, form: values, drawPhoto });
     drawContactBand(ctx, w, h - contactH, contactH, form, headshot, logo);
   };
 
@@ -884,6 +1004,7 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
     else if (form.style === "checklist") drawChecklistStyle(ctx, w, h);
     else if (form.style === "quote") drawQuoteStyle(ctx, w, h);
     else if (form.style === "poll") drawPollStyle(ctx, w, h);
+    else if (LIST_LAYOUTS[form.style]) drawListLayout(LIST_LAYOUTS[form.style], ctx, w, h);
     else drawCardStyle(ctx, w, h);
   };
 
@@ -910,6 +1031,8 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
     else if (styleKey === "checklist") drawChecklistStyle(ctx, w, h);
     else if (styleKey === "quote") drawQuoteStyle(ctx, w, h);
     else if (styleKey === "poll") drawPollStyle(ctx, w, h);
+    // Shown with the example it would open with, as selectStyle does.
+    else if (LIST_LAYOUTS[styleKey]) drawListLayout(LIST_LAYOUTS[styleKey], ctx, w, h, styleKey === form.style ? form : withStyleExample(form, styleKey, DEFAULT_TEXT));
     else drawCardStyle(ctx, w, h);
     // A real photo is busy/dark at full opacity and, shrunk to thumbnail
     // size, drowns out the very layout differences (band placement,
@@ -931,7 +1054,7 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
   // every section. At the `lg` breakpoint desktop keeps everything visible.
   const [mobileStep, setMobileStep] = useState(1);
 
-  // The layout thumbnails and social-set previews are ten more full-size
+  // The layout thumbnails and social-set previews are over a dozen more full-size
   // renders on top of the main preview. Redrawing them all on every
   // keystroke made typing lag, so they wait for a pause in typing and skip
   // any that aren't on screen (a collapsed panel, another mobile step) —
@@ -967,30 +1090,33 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
   // details instead of leaving the agent to notice and scroll themselves.
   // Mobile keeps its explicit "Continue to Make It Yours" step as-is.
   const selectStyle = (key) => {
-    setForm((f) => {
-      // Market Stats shares its fields (subject/bigNumber/listItems) with
-      // Tip List and Checklist, so the very first switch to it would
-      // otherwise show those styles' leftover defaults ("The Kettle & Vine",
-      // a bare "5") instead of anything resembling a market update. Only
-      // seed it once — if any of the three has already been edited, leave
-      // it alone rather than clobbering what the agent typed.
-      const subjectUntouched = Object.values(TEMPLATES).some((t) => t.subjectPlaceholder === f.subject);
-      if (key === "stats" && subjectUntouched && f.bigNumber === DEFAULTS.bigNumber && f.listItems === DEFAULTS.listItems) {
-        return {
-          ...f,
-          style: key,
-          subject: "This Month in Your Market",
-          bigNumber: "$450,000",
-          listItems: "32 Days on Market\n145 New Listings\n3.2 Months of Inventory",
-        };
-      }
-      return { ...f, style: key };
-    });
+    // Several layouts share the title and list fields, so the first switch to
+    // one would show another's leftovers ("The Kettle & Vine" as a market
+    // update). While those are untouched, the new layout's own example goes
+    // in; once the agent has typed something, it's kept.
+    setForm((f) => (f.style === key ? f : { ...withStyleExample(f, key, DEFAULT_TEXT), style: key }));
+    scrollToDetails();
+  };
+
+  const scrollToDetails = () => {
     const el = sectionRefs.current[2];
     if (el && window.matchMedia("(min-width: 768px)").matches) {
       el.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   };
+
+  // Ready-made templates replace what's in the fields, typed or not, so the
+  // form from just before is kept to go back to until the next edit.
+  const [starterGroup, setStarterGroup] = useState(null);
+  const [starterUndo, setStarterUndo] = useState(null);
+  const applyStarter = (title) => {
+    const next = { ...form, ...starterForm(LOCAL_STARTERS[title], form.agentName) };
+    setStarterUndo({ title, before: form, after: next });
+    setForm(next);
+    scrollToDetails();
+  };
+  const activeStarter = starterUndo && starterUndo.after === form ? starterUndo : null;
+  const openGroup = STARTER_GROUPS.find((g) => g.category === starterGroup);
 
   const [downloadError, setDownloadError] = useState("");
   const [downloading, setDownloading] = useState(false);
@@ -1165,6 +1291,57 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
           <div className={`${mobileStep === 1 ? "grid gap-6" : "hidden"} md:contents`}>
             <section ref={(el) => { sectionRefs.current[1] = el; }} style={{ scrollMarginTop: "1.5rem" }}>
               <h3 className="font-body text-base font-semibold mb-3" style={{ color: UI.ink }}>What do you want to share?</h3>
+              <div className="rounded-2xl p-3 mb-5" style={{ background: UI.card, border: `2px solid ${UI.line}` }}>
+                <div className="font-body text-sm font-semibold" style={{ color: UI.ink }}>Start from a ready-made template</div>
+                <p className="font-body text-xs mt-0.5 mb-2.5" style={{ color: "#586171" }}>Pick a category, then a post. You can change every word.</p>
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Template categories">
+                  {STARTER_GROUPS.map((g) => {
+                    const on = g.category === starterGroup;
+                    return (
+                      <button
+                        key={g.category}
+                        type="button"
+                        onClick={() => setStarterGroup(on ? null : g.category)}
+                        aria-expanded={on}
+                        className="press-fx px-3 rounded-full font-body text-xs font-semibold transition"
+                        style={{ minHeight: 44, background: on ? ACCENT : UI.stone, color: on ? WHITE : UI.ink, border: `1.5px solid ${on ? ACCENT : UI.line}` }}
+                      >
+                        {g.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {openGroup && (
+                  <div className="rounded-lg overflow-y-auto mt-2.5" style={{ border: `1.5px solid ${UI.line}`, maxHeight: 280 }}>
+                    {openGroup.ideas.map((title, i) => {
+                      const on = activeStarter?.title === title;
+                      return (
+                        <button
+                          key={title}
+                          type="button"
+                          onClick={() => applyStarter(title)}
+                          aria-pressed={on}
+                          className="flex items-center justify-between gap-3 w-full text-left px-3 py-2 font-body text-sm"
+                          style={{ minHeight: 44, borderTop: i ? `1px solid ${UI.line}` : "none", color: UI.ink, background: on ? mixWithWhite(ACCENT, 0.92) : UI.card }}
+                        >
+                          {title}
+                          <span className="flex items-center gap-1 text-xs flex-shrink-0" style={{ color: on ? ACCENT : "#586171" }}>
+                            {on && <Check size={13} />}
+                            {postTypeLabel(LOCAL_STARTERS[title])}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {activeStarter && (
+                  <div className="flex items-center justify-between gap-2 mt-1.5" role="status">
+                    <span className="font-body text-xs" style={{ color: "#586171" }}>Filled in “{activeStarter.title}”</span>
+                    <button type="button" onClick={() => { setForm(activeStarter.before); setStarterUndo(null); }} className="press-fx font-body text-xs font-bold px-1" style={{ color: ACCENT, minHeight: 44 }}>Undo</button>
+                  </div>
+                )}
+              </div>
+              <div className="font-body text-sm font-semibold mb-2" style={{ color: UI.ink }}>Or choose a layout</div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {Object.entries(STYLES).map(([key, s]) => (
                   <button key={key} type="button" onClick={() => selectStyle(key)} aria-pressed={form.style === key}
@@ -1210,7 +1387,7 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
             >
               <h3 className="font-body text-base font-bold mb-3" style={{ color: UI.ink }}>Add the details</h3>
               <div className="grid gap-3">
-                {form.style !== "testimonial" && form.style !== "poll" && (
+                {form.style !== "testimonial" && !NO_PHOTO_STYLES.has(form.style) && (
                   <>
                     <UploadBox label="PHOTO" icon={ImageIcon} state={photo} hint="Drop or click to add a photo" large required />
                     <PhotoReposition state={photo} aspect={form.aspect} />
@@ -1279,7 +1456,7 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
                   </label>
                 )}
 
-                {(form.style === "tips" || form.style === "stats" || form.style === "checklist") && (
+                {["tips", "stats", "checklist", "steps", "schedule", "myth"].includes(form.style) && (
                   <label className="block">
                     <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>
                       {form.style === "tips" ? "TITLE" : "HEADLINE"}
@@ -1288,7 +1465,7 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
                       className="input"
                       value={form.subject}
                       onChange={update("subject")}
-                      placeholder={form.style === "stats" ? "This Month in Your Market" : "Summer Open House Tips"}
+                      placeholder={STYLE_EXAMPLES[form.style]?.subject || "Summer Open House Tips"}
                     />
                   </label>
                 )}
@@ -1301,21 +1478,58 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
                   </label>
                 )}
 
-                {(form.style === "tips" || form.style === "stats" || form.style === "checklist") && (
+                {["tips", "stats", "checklist", "steps", "schedule"].includes(form.style) && (
                   <label className="block">
                     <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>
-                      LIST ITEMS (one per line)
+                      {form.style === "steps" ? "STEPS (one per line, up to 5)" : form.style === "schedule" ? "SCHEDULE (one per line, up to 6)" : "LIST ITEMS (one per line)"}
                     </span>
                     <textarea
                       className="input"
                       rows={4}
                       value={form.listItems}
                       onChange={update("listItems")}
-                      placeholder={form.style === "stats"
-                        ? "32 Days on Market\n145 New Listings\n3.2 Months of Inventory"
-                        : "Turn on the AC\nOffer cold refreshments\nHighlight outdoor spaces"}
+                      placeholder={STYLE_EXAMPLES[form.style]?.listItems || DEFAULTS.listItems}
                     />
+                    {form.style === "schedule" && (
+                      <span className="font-body text-xs block mt-1" style={{ color: UI.inkSoft }}>Put a dash after the day or time, like “Sat 10 AM - Farmers market”.</span>
+                    )}
                   </label>
+                )}
+
+                {form.style === "myth" && (
+                  <>
+                    <div className="grid grid-cols-2 gap-3">
+                      <label className="block">
+                        <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>TOP LABEL</span>
+                        <input className="input" maxLength={24} value={form.mythLabel} onChange={update("mythLabel")} placeholder="Myth" />
+                      </label>
+                      <label className="block">
+                        <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>BOTTOM LABEL</span>
+                        <input className="input" maxLength={24} value={form.factLabel} onChange={update("factLabel")} placeholder="Fact" />
+                      </label>
+                    </div>
+                    <label className="block">
+                      <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>TOP TEXT</span>
+                      <textarea className="input" rows={2} maxLength={160} value={form.mythText} onChange={update("mythText")} placeholder="You need 20% down to buy a home." />
+                    </label>
+                    <label className="block">
+                      <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>BOTTOM TEXT</span>
+                      <textarea className="input" rows={3} maxLength={200} value={form.factText} onChange={update("factText")} placeholder="Many loan programs accept less. A lender can tell you what you qualify for." />
+                    </label>
+                  </>
+                )}
+
+                {form.style === "qa" && (
+                  <>
+                    <label className="block">
+                      <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>QUESTION</span>
+                      <textarea className="input" rows={2} maxLength={140} value={form.question} onChange={update("question")} placeholder="What are closing costs?" />
+                    </label>
+                    <label className="block">
+                      <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>YOUR ANSWER</span>
+                      <textarea className="input" rows={4} maxLength={320} value={form.answer} onChange={update("answer")} placeholder="Answer it the way you would for a client." />
+                    </label>
+                  </>
                 )}
 
                 {form.style === "quote" && (
