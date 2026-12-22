@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  DEFAULTS, TONES, buildDescription, buildFacebookPost,
+  DEFAULTS, FB_STYLES, TONES, buildDescription, buildFacebookPost,
   tidy, stripLeadingArticle, endSentence, addressNamesPlace,
 } from "../src/lib/descriptionCopy.mjs";
 import { scanFairHousing } from "../src/lib/fairHousing.mjs";
@@ -13,8 +13,13 @@ function everyOutput(form) {
   for (const tone of TONES) {
     for (let v = 0; v < 24; v += 1) {
       out.push(buildDescription({ ...form, tone }, v));
-      out.push(buildFacebookPost({ ...form, tone }, v));
+      out.push(buildFacebookPost({ ...form, tone, fbStyle: "emoji" }, v));
     }
+  }
+  // Only the emoji style follows the tone, so the rest need one pass — over
+  // enough variants for every hook to meet every closing.
+  for (const fbStyle of FB_STYLES) {
+    for (let v = 0; v < 60; v += 1) out.push(buildFacebookPost({ ...form, fbStyle }, v));
   }
   return out;
 }
@@ -103,7 +108,7 @@ test("the town isn't repeated when the address already names it", () => {
       if (firstSentence.includes(DEFAULTS.address)) {
         assert.equal(firstSentence.match(/Warminster/g).length, 1, firstSentence);
       }
-      const intro = buildFacebookPost({ ...DEFAULTS, tone }, v).split("\n")[2];
+      const intro = buildFacebookPost({ ...DEFAULTS, tone, fbStyle: "emoji" }, v).split("\n")[2];
       assert.ok((intro.match(/Warminster/g) || []).length <= 1, intro);
     }
   }
@@ -133,7 +138,7 @@ test("Facebook bullets have no markdown asterisk", () => {
 test("the Facebook intro doesn't repeat the header's welcome", () => {
   for (const tone of TONES) {
     for (let v = 0; v < 4; v += 1) {
-      const lines = buildFacebookPost({ ...DEFAULTS, tone }, v).split("\n");
+      const lines = buildFacebookPost({ ...DEFAULTS, tone, fbStyle: "emoji" }, v).split("\n");
       assert.doesNotMatch(lines[2], /^Welcome/, lines[2]);
     }
   }
@@ -164,4 +169,69 @@ test("a mobile home is called one, in every tone", () => {
     const text = Array.from({ length: 9 }, (_, v) => buildDescription({ ...DEFAULTS, propertyType: "mobile", tone }, v)).join("\n");
     assert.match(text, /3,028 sq ft mobile home\b/, tone);
   }
+});
+
+const NEW_STYLES = FB_STYLES.filter((s) => s !== "emoji");
+
+test("every Facebook style includes everything the agent filled in", () => {
+  const form = { ...DEFAULTS, lotSize: "0.25", yearBuilt: "1998", amenities: "Tennis courts", updates: "New roof in 2024", conditionNote: "Sold as-is", schoolDistrict: "Centennial School District" };
+  const facts = [
+    "419 Tall Oaks Dr", "Warminster", "3,028 sq ft", "$2,295,000", "huge center island", "hardwood floors", "open-concept", "gas fireplace",
+    "walk-out basement", "dedicated pantry", "soaking tub", "vinyl siding", "deck overlooking", "paver patio", "landscaped walkways",
+    "one-car garage", "0.25-acre lot", "1998", "tennis courts", "new roof in 2024", "sold as-is", "downtown shops", "Centennial School District",
+  ];
+  for (const fbStyle of NEW_STYLES) {
+    const text = buildFacebookPost({ ...form, fbStyle }, 0).toLowerCase();
+    for (const fact of facts) assert.ok(text.includes(fact.toLowerCase()), `${fbStyle} is missing "${fact}"`);
+    assert.match(text, /4[- ]bedroom/);
+    assert.match(text, /4[- ]bathroom/);
+  }
+});
+
+test("an address on its own still makes a clean post", () => {
+  const blank = Object.fromEntries(Object.keys(DEFAULTS).map((k) => [k, ""]));
+  for (const fbStyle of NEW_STYLES) {
+    for (let v = 0; v < 30; v += 1) {
+      const text = buildFacebookPost({ ...blank, address: "12 Elm St", fbStyle }, v);
+      assert.match(text, /12 Elm St/);
+      assert.doesNotMatch(text, /undefined|false|null|NaN| in[ .,]*$| {2}|:\n\n|\n{3}/m, text);
+    }
+  }
+});
+
+test("lifestyle posts only picture things the listing has", () => {
+  const form = { ...DEFAULTS, fbStyle: "lifestyle", highlight: "", primarySuite: "", features: "No fireplace\nPool table in the den", exteriorFeatures: "Room for a pool" };
+  for (let v = 0; v < 12; v += 1) {
+    const [hook] = buildFacebookPost(form, v).split("\n");
+    assert.doesNotMatch(hook, /fireplace|pool/i, hook);
+  }
+  const hooks = Array.from({ length: 12 }, (_, v) => buildFacebookPost({ ...form, exteriorFeatures: "Deck off the kitchen" }, v).split("\n")[0]);
+  assert.ok(hooks.every((h) => /on the deck/.test(h)), hooks[0]);
+});
+
+test("the town is said once in the opening line", () => {
+  for (const address of ["419 Tall Oaks Dr", "419 Tall Oaks Dr, Warminster", "419 Tall Oaks Dr, Warminster, PA 18974"]) {
+    for (const fbStyle of NEW_STYLES) {
+      for (let v = 0; v < 12; v += 1) {
+        const [hook] = buildFacebookPost({ ...DEFAULTS, address, fbStyle }, v).split("\n");
+        assert.equal(hook.match(/Warminster/g)?.length, 1, hook);
+      }
+    }
+  }
+});
+
+test("acronyms keep their capitals mid-sentence", () => {
+  assert.match(buildFacebookPost({ ...DEFAULTS, features: "Oak floors\nLED lighting" }, 0), /LED lighting/);
+});
+
+test("story posts give a feature an article only when it needs one", () => {
+  const story = (features) => buildFacebookPost({ ...DEFAULTS, features, exteriorFeatures: "" }, 0);
+  assert.match(story("Open-concept living and dining area"), /find an open-concept living and dining area\./);
+  assert.match(story("Cozy family room with a gas fireplace"), /find a cozy family room/);
+  assert.match(story("Updated kitchen"), /find an updated kitchen\./);
+  assert.match(story("Hardwood floors throughout the main level"), /find hardwood floors/);
+  assert.match(story("Vaulted ceilings in the family room"), /find vaulted ceilings/);
+  assert.match(story("A finished basement"), /find a finished basement/);
+  assert.match(story("Two-car garage"), /find a two-car garage\./);
+  assert.match(story("Ample storage space"), /find ample storage space\./);
 });
