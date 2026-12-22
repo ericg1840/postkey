@@ -1358,6 +1358,7 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
                     )}
                     <canvas
                       ref={(el) => { styleThumbRefs.current[key] = el; }}
+                      aria-hidden="true"
                       style={{ display: "block", width: "100%", height: "auto", background: "#F1EFE8" }}
                     />
                     <span className="p-3">
@@ -1773,6 +1774,7 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
               <div className="rounded-lg border flex items-center justify-center p-2 sm:p-4" style={{ background: UI.stone, borderColor: UI.line }}>
                 <canvas
                   ref={canvasRef}
+                  aria-label="Preview of your post graphic"
                   className="w-full max-w-[480px] md:w-auto md:max-w-[min(100%,480px)] md:max-h-[max(240px,calc(100dvh-500px))]"
                   style={{
                     display: "block",
@@ -1874,6 +1876,7 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
                     <div className="rounded-lg border overflow-hidden flex items-center justify-center p-1.5" style={{ background: UI.stone, borderColor: UI.line }}>
                       <canvas
                         ref={(el) => { setThumbRefs.current[key] = el; }}
+                        aria-hidden="true"
                         style={{ display: "block", width: "100%", height: "auto", borderRadius: "3px" }}
                       />
                     </div>
