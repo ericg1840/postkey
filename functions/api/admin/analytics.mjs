@@ -1,5 +1,7 @@
 import { requireAdmin } from "../../_lib/admin.mjs";
 import { json } from "../../_lib/auth.mjs";
+import { appOrigin } from "../../_lib/origin.mjs";
+import { summarizeSources } from "../../_lib/trafficSources.mjs";
 
 // Every event type worth surfacing as a "feature" in the usage
 // breakdown below, with the human label shown in the dashboard. Anything
@@ -29,6 +31,8 @@ export async function onRequestGet({ request, env }) {
     [{ signup_page_viewers }],
     [{ tracked_signups }],
     topPageRows,
+    referrerRows,
+    signupRows,
   ] = await Promise.all([
     db.sql`SELECT COUNT(*)::int AS total_signups FROM users`,
     db.sql`SELECT COUNT(*)::int AS onboarded FROM brand_kits WHERE onboarded = true`,
@@ -64,6 +68,19 @@ export async function onRequestGet({ request, env }) {
       WHERE event_type = 'marketing_page_view' AND created_at >= now() - interval '30 days'
       GROUP BY details->>'path'
       ORDER BY views DESC
+    `,
+    // One row per visitor and referrer, oldest first — see summarizeSources.
+    db.sql`
+      SELECT details->>'anonId' AS anon_id, details->>'referrer' AS referrer
+      FROM activity_events
+      WHERE event_type = 'marketing_page_view' AND created_at >= now() - interval '30 days'
+      GROUP BY details->>'anonId', details->>'referrer'
+      ORDER BY MIN(created_at)
+    `,
+    db.sql`
+      SELECT details->>'anonId' AS anon_id
+      FROM activity_events
+      WHERE event_type = 'signup' AND details->>'anonId' IS NOT NULL AND created_at >= now() - interval '30 days'
     `,
   ]);
 
@@ -111,5 +128,14 @@ export async function onRequestGet({ request, env }) {
   const PAGE_LABELS = { home: "Homepage", about: "About", privacy: "Privacy policy", terms: "Terms", login: "Log in", signup: "Sign up" };
   const topPages = topPageRows.map((r) => ({ path: r.path, label: PAGE_LABELS[r.path] || r.path, views: r.views, visitors: r.visitors }));
 
-  return json({ funnel, featureUsage, marketingFunnel, topPages });
+  // Both addresses the site answers on: the configured one, and whichever
+  // this dashboard was opened from (a preview build, say).
+  const ownHosts = [appOrigin(env, request), request.url].map((u) => new URL(u).hostname);
+  const trafficSources = summarizeSources(
+    referrerRows.map((r) => ({ anonId: r.anon_id, referrer: r.referrer })),
+    signupRows.map((r) => r.anon_id),
+    ownHosts,
+  );
+
+  return json({ funnel, featureUsage, marketingFunnel, topPages, trafficSources });
 }
