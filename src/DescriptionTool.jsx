@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Copy, Check, Shuffle, ArrowDown, Home, Building2, Warehouse, Building, AlertTriangle, ShieldCheck, FileText, Facebook } from "lucide-react";
+import { Copy, Check, Shuffle, ArrowDown, Home, Building2, Warehouse, Building, Caravan, AlertTriangle, ShieldCheck, FileText, Facebook } from "lucide-react";
 import {
   UI, ACCENT, ACCENT_PRESETS, WHITE, mixWithWhite, TopNav,
   peekDraftHandoff, clearDraftHandoff, loadPostDrafts, SaveForLaterButton,
@@ -25,6 +25,7 @@ const PROPERTY_TYPES = [
   { key: "condo", label: "Condo", icon: Building },
   { key: "townhome", label: "Townhome", icon: Building2 },
   { key: "multi", label: "Multi-family", icon: Warehouse },
+  { key: "mobile", label: "Mobile home", icon: Caravan },
 ];
 
 const TONE_OPTIONS = [
@@ -202,7 +203,7 @@ export function DescriptionTool({ onSwitchTool, onGoHome }) {
                 ))}
               </div>
               <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>PROPERTY TYPE</span>
-              <div className="grid grid-cols-4 gap-2 mb-4">
+              <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-3 xl:grid-cols-5 gap-2 mb-4">
                 {PROPERTY_TYPES.map(({ key, label, icon: Icon }) => (
                   <button key={key} type="button" onClick={() => setForm((f) => ({ ...f, propertyType: key }))}
                     className="press-fx flex flex-col items-center gap-1.5 py-3 rounded-lg transition"
