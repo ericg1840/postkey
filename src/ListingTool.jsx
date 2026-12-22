@@ -19,6 +19,8 @@ import { useAuth, api } from "./auth/AuthContext.jsx";
 import { parsePlannedListing, exampleFieldsInUse } from "./lib/listingPost.mjs";
 import { postFileBase } from "./lib/localPost.mjs";
 import { carouselSlides, extraPhotosLeft, slideName } from "./lib/carousel.mjs";
+import { drawAngledLayout } from "./angledLayout.mjs";
+import { defaultCornerMessage } from "./lib/angled.mjs";
 import { drawListingSlide } from "./listingSlides.mjs";
 import { CarouselEditor, useCarouselPhotos } from "./CarouselEditor.jsx";
 
@@ -58,10 +60,11 @@ const STYLE_OPTIONS = [
   { key: "ribbon", label: "Ribbon", description: "Corner ribbon banner with full photo" },
   { key: "roundup", label: "Roundup", description: "Show off your latest settlements" },
   { key: "spotlight", label: "Spotlight", description: "Hero card treatment for one property" },
+  { key: "angled", label: "Angled", description: "Slanted panels for date and price" },
 ];
 
 // Layouts built around a single hero photo instead of a 3-photo strip/collage.
-const SINGLE_PHOTO_LAYOUTS = ["bold", "signature", "ribbon", "spotlight"];
+const SINGLE_PHOTO_LAYOUTS = ["bold", "signature", "ribbon", "spotlight", "angled"];
 
 // "What are you posting?" — the event, independent of which visual Style
 // draws it. Applying one fills in every layout's headline representation
@@ -213,6 +216,8 @@ const DEFAULTS = {
   roundupSubtitle: "Take a look at our new luxury listings",
   roundupBg: "#23271E",
   spotlightCardBg: "#161B26",
+  angledPanelColor: "#161B26",
+  cornerMessage: "",
   editorialBg: "#FFFFFF",
   collageBg: "#F7F4EF",
   modernBg: "#FFFFFF",
@@ -1685,6 +1690,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
     else if (form.layout === "ribbon") drawRibbonLayout(ctx, w, h);
     else if (form.layout === "roundup") drawRoundupLayout(ctx, w, h);
     else if (form.layout === "spotlight") drawSpotlightLayout(ctx, w, h);
+    else if (form.layout === "angled") drawAngledLayout(ctx, { w, h, form, photo, photo2, headshot, logo });
     else drawBoldLayout(ctx, w, h);
   };
 
@@ -1719,6 +1725,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
     else if (layoutKey === "ribbon") drawRibbonLayout(ctx, w, h);
     else if (layoutKey === "roundup") drawRoundupLayout(ctx, w, h);
     else if (layoutKey === "spotlight") drawSpotlightLayout(ctx, w, h);
+    else if (layoutKey === "angled") drawAngledLayout(ctx, { w, h, form, photo, photo2, headshot, logo });
     else drawBoldLayout(ctx, w, h);
     // A real listing photo is busy/dark at full opacity and, shrunk to
     // thumbnail size, drowns out the very layout differences (band
@@ -1744,7 +1751,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
   // desktop keeps the original everything-at-once layout untouched.
   const [mobileStep, setMobileStep] = useState(1);
 
-  // The design thumbnails and social-set previews are eleven more full-size
+  // The design thumbnails and social-set previews are a dozen more full-size
   // renders on top of the main preview. Redrawing them all on every
   // keystroke made typing lag, so they wait for a pause and skip any that
   // aren't on screen (a collapsed panel, another mobile step) — mobileStep
@@ -1951,7 +1958,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
     [
       ...(form.layout === "modern" && !form.carousel ? [] : ["address"]),
       "price",
-      ...(form.carousel && form.layout !== "roundup" ? ["sqft"] : []),
+      ...((form.carousel && form.layout !== "roundup") || form.layout === "angled" ? ["sqft"] : []),
       ...(form.layout === "roundup" ? ["address2", "price2", "address3", "price3"] : []),
     ],
   ).map((key) => ({ address: "address", price: "price", sqft: "square footage", address2: "listing 2 address", price2: "listing 2 price", address3: "listing 3 address", price3: "listing 3 price" })[key]);
@@ -2079,6 +2086,12 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
                 </div>
               )}
 
+              {form.layout === "angled" && (
+                <div className="mt-3">
+                  <UploadBox label="PHOTO 2 (optional)" icon={ImageIcon} state={photo2} hint="Second photo" sublabel="Shown beside your name in every size but Landscape." />
+                </div>
+              )}
+
               <CarouselEditor
                 form={form}
                 setForm={setForm}
@@ -2133,7 +2146,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
                   </label>
                 </div>
 
-                {(["editorial", "modern", "spotlight"].includes(form.layout) || (form.carousel && form.layout !== "roundup")) && (
+                {(["editorial", "modern", "spotlight", "angled"].includes(form.layout) || (form.carousel && form.layout !== "roundup")) && (
                   <label className="block mt-3">
                     <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>SQFT</span>
                     <input className="input" value={form.sqft} onChange={update("sqft")} />
@@ -2224,14 +2237,14 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
                 </select>
               </label>
 
-              {(form.layout === "bold" || form.layout === "signature" || form.layout === "roundup" || form.layout === "spotlight") && (
+              {(form.layout === "bold" || form.layout === "signature" || form.layout === "roundup" || form.layout === "spotlight" || form.layout === "angled") && (
                 <label className="block md:col-span-2">
                   <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>HEADLINE</span>
                   <HeadlineInput value={`${form.word1} ${form.script}`.trim()}
                     split={splitHeadlineLastWord}
                     onSplit={({ lead, emphasis }) => setForm((f) => ({ ...f, word1: lead, script: emphasis }))}
                     placeholder={form.layout === "roundup" ? "New listings!" : form.layout === "spotlight" ? "Ridge Residence!" : "Just SOLD!"} />
-                  <span className="font-body text-xs block mt-1" style={{ color: UI.inkSoft }}>The last word gets your accent color{form.layout === "bold" || form.layout === "signature" ? " and accent font" : ""}.</span>
+                  <span className="font-body text-xs block mt-1" style={{ color: UI.inkSoft }}>{form.layout === "angled" ? "The last word goes on the photo." : `The last word gets your accent color${form.layout === "bold" || form.layout === "signature" ? " and accent font" : ""}.`}</span>
                 </label>
               )}
 
@@ -2350,10 +2363,24 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
                 </label>
               )}
 
-              {form.layout === "bold" && (
-                <label className="block">
+              {form.layout === "angled" && (
+                <>
+                  <label className="block md:col-span-2">
+                    <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>CORNER MESSAGE</span>
+                    <input className="input" maxLength={60} value={form.cornerMessage} onChange={update("cornerMessage")} placeholder={defaultCornerMessage(form.template)} />
+                    <span className="font-body text-xs block mt-1" style={{ color: UI.inkSoft }}>An Open House or Coming Soon date takes its place.</span>
+                  </label>
+                  <div className="md:col-span-2">
+                    <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>PRICE PANEL COLOR</span>
+                    <ColorSwatchPicker value={form.angledPanelColor} onChange={(v) => setForm((f) => ({ ...f, angledPanelColor: v }))} size="1.75rem" />
+                  </div>
+                </>
+              )}
+
+              {(form.layout === "bold" || form.layout === "angled") && (
+                <label className={form.layout === "angled" ? "block md:col-span-2" : "block"}>
                   <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>HIGHLIGHT LINE (optional)</span>
-                  <input className="input" value={form.highlight} onChange={update("highlight")} placeholder="Highest Sale Price in the Community!" />
+                  <input className="input" value={form.highlight} onChange={update("highlight")} placeholder={form.layout === "angled" ? "Pool, finished basement, 4.2 acre lot" : "Highest Sale Price in the Community!"} />
                 </label>
               )}
 
