@@ -5,8 +5,8 @@
 export const MAX_SLIDES = 10;
 
 // Designs whose cover shows photos 2 and 3 small, so the carousel gives each
-// of them a full slide.
-const THREE_PHOTO_LAYOUTS = ["editorial", "collage", "modern"];
+// of them a full slide. Angled only has room for photo 2.
+const COVER_PHOTO_SLOTS = { editorial: [1, 2], collage: [1, 2], modern: [1, 2], angled: [1] };
 
 // The numbers on the details slide. Blank fields are left out.
 export function detailStats(form) {
@@ -44,9 +44,7 @@ export function carouselSlides(form, hasPhoto, extras) {
   const isRoundup = form.layout === "roundup";
   const slotSlides = isRoundup
     ? roundupSlides(form, hasPhoto)
-    : THREE_PHOTO_LAYOUTS.includes(form.layout)
-    ? [1, 2].filter((slot) => hasPhoto[slot]).map((slot) => ({ type: "photo", slot, caption: "", detail: "" }))
-    : [];
+    : (COVER_PHOTO_SLOTS[form.layout] || []).filter((slot) => hasPhoto[slot]).map((slot) => ({ type: "photo", slot, caption: "", detail: "" }));
   // One details slide can't describe three listings.
   const hasDetails = !isRoundup && (detailStats(form).length > 0 || !!form.price || !!form.address);
   const end = [...(hasDetails ? [{ type: "details" }] : []), { type: "contact" }];

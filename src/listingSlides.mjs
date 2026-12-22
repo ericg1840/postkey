@@ -23,6 +23,7 @@ function themeFor(form) {
     case "modern": return { bg: form.modernBg, photo: "flush", title: SERIF(700), caps: true };
     case "roundup": return { bg: form.roundupBg, photo: "inset", title: SERIF(400) };
     case "spotlight": return { bg: form.spotlightCardBg, photo: "flush", title: SANS(800) };
+    case "angled": return { bg: WHITE, photo: "full", title: MONT(800), caption: "slant" };
     case "signature": return { bg: WHITE, photo: "full", title: script, caption: "shadow" };
     case "ribbon": return { bg: WHITE, photo: "full", title: MONT(800), caption: "block" };
     default: return { bg: WHITE, photo: "full", title: SERIF(900), caption: "band" };
@@ -31,7 +32,7 @@ function themeFor(form) {
 
 // Wraps text at the largest size, down to 55% of `size`, that fits the box;
 // if even that is too long the last line ends in "…".
-function fitBlock(ctx, text, { font, size, maxW, maxLines = 2, leading = 1.2 }) {
+export function fitBlock(ctx, text, { font, size, maxW, maxLines = 2, leading = 1.2 }) {
   const min = size * 0.55;
   for (let s = size; ; s = Math.max(min, s * 0.94)) {
     ctx.font = font(s);
@@ -48,7 +49,7 @@ function fitBlock(ctx, text, { font, size, maxW, maxLines = 2, leading = 1.2 }) 
   }
 }
 
-function drawBlock(ctx, fit, x, top, color, align = "left") {
+export function drawBlock(ctx, fit, x, top, color, align = "left") {
   ctx.font = fit.font;
   ctx.fillStyle = color;
   ctx.textAlign = align;
@@ -86,6 +87,20 @@ function drawPhotoSlide(ctx, { w, h, form, theme, slide, photo }) {
       ctx.fillStyle = fade;
       ctx.fillRect(0, h - textH - u * 0.22, w, textH + u * 0.22);
       drawBlock(ctx, title, w / 2, h - textH - u * 0.05, WHITE, "center");
+    } else if (theme.caption === "slant") {
+      // Echoes the cover's slanted panels: flush left, slanted on the right.
+      ctx.font = title.font;
+      const textW = Math.max(...title.lines.map((l) => ctx.measureText(l).width));
+      const blockH = textH + pad * 2;
+      const blockY = h - blockH - u * 0.05;
+      ctx.fillStyle = form.accentColor;
+      ctx.beginPath();
+      ctx.moveTo(0, blockY);
+      ctx.lineTo(w * 0.06 + textW + pad, blockY);
+      ctx.lineTo(w * 0.06 + textW + pad + blockH * 0.55, blockY + blockH);
+      ctx.lineTo(0, blockY + blockH);
+      ctx.fill();
+      drawBlock(ctx, title, w * 0.06, blockY + pad, isLightColor(form.accentColor) ? BLACK : WHITE);
     } else if (theme.caption === "block") {
       ctx.font = title.font;
       const blockW = Math.max(...title.lines.map((l) => ctx.measureText(l).width)) + pad * 2;
