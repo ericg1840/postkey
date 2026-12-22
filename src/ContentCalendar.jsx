@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef, useSyncExternalStore } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Sparkles, Info, X, Pencil, Trash2, PartyPopper, Repeat, Shuffle, Circle, CheckCircle2, Check } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Sparkles, Info, X, Pencil, Trash2, PartyPopper, Repeat, Shuffle, Circle, CheckCircle2, Check,
+  HeartHandshake, Heart, Landmark, Clover, Egg, Flower2, Flag, Trophy, Star, Rocket, Hammer, Ghost, Medal, Drumstick, TreePine, Wine } from "lucide-react";
 import { UI, ACCENT, WHITE, mixWithWhite, TopNav, writePostHandoff, RotatingTip } from "./shared.jsx";
 import { PLANNER_TIPS } from "./lib/tips.mjs";
 import { holidaysByDate, upcomingHolidays } from "./lib/holidays.mjs";
@@ -24,6 +25,30 @@ const CATEGORY_KEYS = PLAN_CATEGORY_KEYS;
 // post in — Promo has nowhere to hand off to yet.
 const HANDOFF_TOOL = { listing: "listings", buyer: "community", seller: "community", community: "community", bts: "community" };
 const HANDOFF_FIELD = { listing: "address", buyer: "subject", seller: "subject", community: "subject", bts: "subject" };
+
+// One color for every holiday, and one no post category uses, so a marked day
+// reads as "holiday" before the icon says which.
+const HOLIDAY_COLOR = "#C81E5B";
+// Keyed by the names in lib/holidays.mjs. Anything missing gets the party popper.
+const HOLIDAY_ICONS = {
+  "New Year's Day": PartyPopper,
+  "Martin Luther King Jr. Day": HeartHandshake,
+  "Valentine's Day": Heart,
+  "Presidents' Day": Landmark,
+  "St. Patrick's Day": Clover,
+  "Easter": Egg,
+  "Mother's Day": Flower2,
+  "Memorial Day": Flag,
+  "Father's Day": Trophy,
+  "Juneteenth": Star,
+  "Independence Day": Rocket,
+  "Labor Day": Hammer,
+  "Halloween": Ghost,
+  "Veterans Day": Medal,
+  "Thanksgiving": Drumstick,
+  "Christmas": TreePine,
+  "New Year's Eve": Wine,
+};
 
 function pad2(n) { return String(n).padStart(2, "0"); }
 function toDateKey(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
@@ -1057,6 +1082,15 @@ function PostChip({ post, draggable }) {
   );
 }
 
+function HolidayBadge({ name }) {
+  const Icon = HOLIDAY_ICONS[name] || PartyPopper;
+  return (
+    <span className="flex items-center justify-center rounded-full flex-shrink-0 w-5 h-5 sm:w-6 sm:h-6" style={{ background: HOLIDAY_COLOR }}>
+      <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5" color={WHITE} strokeWidth={2.5} aria-hidden="true" />
+    </span>
+  );
+}
+
 function MonthView({ posts, focusMonth, todayKey, holidayLookup, selectedDay, onDayClick, dnd }) {
   const postsByDate = usePostsByDate(posts);
   const cells = monthWeeks(monthKeyOf(focusMonth)).flat();
@@ -1100,14 +1134,23 @@ function MonthView({ posts, focusMonth, todayKey, holidayLookup, selectedDay, on
               className="aspect-square flex flex-col items-center justify-center gap-1 relative cursor-pointer overflow-hidden sm:items-stretch sm:justify-start sm:gap-0.5 sm:p-1"
               style={{
                 ...cellStyle,
-                background: isDrop ? mixWithWhite(ACCENT, 0.8) : isToday ? mixWithWhite(ACCENT, 0.9) : tint,
+                background: isDrop ? mixWithWhite(ACCENT, 0.8) : isToday ? mixWithWhite(ACCENT, 0.9) : holiday ? mixWithWhite(HOLIDAY_COLOR, 0.9) : tint,
                 boxShadow: isSelected || isDrop ? `inset 0 0 0 2px ${ACCENT}` : "none",
               }}
               {...(dnd?.enabled ? dnd.dropProps(dateKey) : {})}
             >
-              <span className="text-xs sm:px-0.5" style={{ fontWeight: isToday ? 700 : 400, color: isToday ? ACCENT : isPast ? UI.inkSoft : UI.ink }}>{d}</span>
-              {holiday && (
-                <span className="absolute rounded-full" style={{ top: 4, right: 4, width: 5, height: 5, background: ACCENT }} />
+              <div className="flex items-center gap-0.5 sm:justify-between">
+                <span className="text-xs sm:px-0.5" style={{ fontWeight: isToday || holiday ? 700 : 400, color: isToday ? ACCENT : isPast ? UI.inkSoft : UI.ink }}>{d}</span>
+                {holiday && <HolidayBadge name={holiday} />}
+              </div>
+              {/* The name gives way once two posts need the room; the icon stays. */}
+              {holiday && dayPosts.length < 2 && (
+                <span
+                  className={`hidden sm:block font-body text-[10.5px] font-bold leading-tight px-0.5 ${dayPosts.length ? "truncate" : ""}`}
+                  style={{ color: HOLIDAY_COLOR }}
+                >
+                  {holiday}
+                </span>
               )}
               {dayPosts.length > 0 && (
                 <>
