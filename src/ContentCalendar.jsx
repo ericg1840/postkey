@@ -1,9 +1,10 @@
 import { useState, useEffect, useMemo, useCallback, useRef, useSyncExternalStore } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Sparkles, Info, X, Pencil, Trash2, PartyPopper, Repeat, Circle, CheckCircle2, Check } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Sparkles, Info, X, Pencil, Trash2, PartyPopper, Repeat, Shuffle, Circle, CheckCircle2, Check } from "lucide-react";
 import { UI, ACCENT, WHITE, mixWithWhite, TopNav, writePostHandoff, RotatingTip } from "./shared.jsx";
 import { PLANNER_TIPS } from "./lib/tips.mjs";
 import { holidaysByDate, upcomingHolidays } from "./lib/holidays.mjs";
 import { groupAgendaDays, formatDateRange, monthWeeks, weekIndexOf } from "./lib/planner.mjs";
+import { IDEA_GROUPS, PLAN_CATEGORY_KEYS, randomIdea } from "./lib/postIdeas.mjs";
 import { useAuth, api } from "./auth/AuthContext.jsx";
 
 // Purely a planning/tracking calendar — PostKey has no social API
@@ -11,16 +12,18 @@ import { useAuth, api } from "./auth/AuthContext.jsx";
 // an agent decide what to post and when.
 
 const CATEGORIES = {
-  community: { label: "Community", color: "#0F9D58" },
   listing: { label: "Listing", color: ACCENT },
+  buyer: { label: "Buyer tips", color: "#0B8A9E" },
+  seller: { label: "Seller tips", color: "#B8860B" },
+  community: { label: "Community", color: "#0F9D58" },
   promo: { label: "Promo", color: "#E8792E" },
   bts: { label: "Behind the scenes", color: "#7B3FE4" },
 };
-const CATEGORY_KEYS = Object.keys(CATEGORIES);
-// Only these two categories map to a tool PostKey can actually build the
+const CATEGORY_KEYS = PLAN_CATEGORY_KEYS;
+// Only these categories map to a tool PostKey can actually build the
 // post in — Promo/Behind-the-scenes have nowhere to hand off to yet.
-const HANDOFF_TOOL = { listing: "listings", community: "community" };
-const HANDOFF_FIELD = { listing: "address", community: "subject" };
+const HANDOFF_TOOL = { listing: "listings", buyer: "community", seller: "community", community: "community" };
+const HANDOFF_FIELD = { listing: "address", buyer: "subject", seller: "subject", community: "subject" };
 
 function pad2(n) { return String(n).padStart(2, "0"); }
 function toDateKey(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
@@ -109,6 +112,8 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
   const [focusMonth, setFocusMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [autofillNote, setAutofillNote] = useState("");
+  const [clearArmed, setClearArmed] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [autofillLoading, setAutofillLoading] = useState(false);
   const [posts, setPosts] = useState([]);
   const [ideas, setIdeas] = useState([]);
@@ -139,6 +144,7 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
     setSelectedDay(null);
     setShowEarlier(false);
     setAutofillNote("");
+    setClearArmed(false);
   }
 
   // Holidays are computed, not fetched — they're deterministic, so there's
@@ -209,7 +215,11 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
   const confirmedPosts = useMemo(() => posts.filter((p) => p.status === "confirmed"), [posts]);
   const confirmedCount = confirmedPosts.length;
   const postedCount = confirmedPosts.filter((p) => p.posted).length;
-  const suggestedCount = posts.length - confirmedCount;
+  const suggestedPosts = posts.filter((p) => p.status === "suggested");
+  const suggestedCount = suggestedPosts.length;
+  // Recurring topics are generated once per month, so clearing one would lose
+  // it for good. Those are only dismissed one at a time.
+  const clearablePosts = suggestedPosts.filter((p) => p.source !== "recurring");
 
   const daysInMonth = new Date(focusMonth.getFullYear(), focusMonth.getMonth() + 1, 0).getDate();
   const monthDayKeys = Array.from({ length: daysInMonth }, (_, i) => `${monthKey}-${pad2(i + 1)}`);
@@ -226,8 +236,41 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
   }, [confirmedPosts]);
   const topCategory = breakdown[0]?.category;
 
+  async function runBulk(method, targets, note, failMessage) {
+    setBulkBusy(true);
+    setClearArmed(false);
+    try {
+      await api(`/api/content/posts?ids=${targets.map((p) => p.id).join(",")}`, { method, ...(method === "PATCH" ? { body: "{}" } : {}) });
+      setAutofillNote(note);
+      // Clearing puts any saved ideas back on their list.
+      await Promise.all([loadPosts(), loadIdeas()]);
+    } catch (err) {
+      setError(err.message || failMessage);
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  function confirmAllSuggested() {
+    const n = suggestedPosts.length;
+    return runBulk("PATCH", suggestedPosts, `${n} post${n === 1 ? "" : "s"} added to your plan.`, "Couldn't confirm those suggestions.");
+  }
+
+  function clearAllSuggested() {
+    if (!clearArmed) { setClearArmed(true); return; }
+    const n = clearablePosts.length;
+    const kept = suggestedCount - n;
+    return runBulk(
+      "DELETE",
+      clearablePosts,
+      `Cleared ${n} suggestion${n === 1 ? "" : "s"}.${kept ? " Your recurring topics were kept." : ""}`,
+      "Couldn't clear those suggestions.",
+    );
+  }
+
   async function runAutofill() {
     setAutofillNote("");
+    setClearArmed(false);
     setAutofillLoading(true);
     try {
       // Send our own local date: the server runs in UTC, and picking open
@@ -238,7 +281,7 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
       setAutofillNote(
         added === 0
           ? "No open days left to fill this month."
-          : `Added ${added} suggestion${added === 1 ? "" : "s"} to your open days. Nothing is planned until you confirm each one.`,
+          : `Added ${added} suggestion${added === 1 ? "" : "s"} to your open days. Swap any for another idea, edit it to make it yours, or dismiss it. Nothing is planned until you confirm it.`,
       );
       // Auto-fill draws on saved ideas, so the ones it used leave that list.
       await Promise.all([loadPosts(), loadIdeas()]);
@@ -293,6 +336,17 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
 
   function togglePosted(post) {
     return patchPost(post.id, { posted: !post.posted }, "Couldn't update that post.");
+  }
+
+  // Trades an auto-fill suggestion for another random idea in the same
+  // category, skipping anything already on the month. It stays a suggestion.
+  async function swapSuggested(post) {
+    const idea = randomIdea({ category: post.category, exclude: posts.map((p) => p.title) });
+    if (!idea) {
+      setAutofillNote(`Every ${categoryLabel(post.category)} idea is already on this month. Edit this one to choose from another category.`);
+      return;
+    }
+    await patchPost(post.id, idea, "Couldn't swap that suggestion.");
   }
 
   async function dismissSuggested(post) {
@@ -493,7 +547,7 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
     onSwitchTool(tool);
   }
 
-  const rowHandlers = { onConfirm: confirmSuggested, onDismiss: dismissSuggested, onEdit: openEditPost, onTogglePosted: togglePosted };
+  const rowHandlers = { onConfirm: confirmSuggested, onDismiss: dismissSuggested, onSwap: swapSuggested, onEdit: openEditPost, onTogglePosted: togglePosted };
   const dnd = { dropProps, dropTarget, enabled: isWide };
   const selected = selectedDay && selectedDay.startsWith(monthKey) ? dayInfo(selectedDay) : null;
 
@@ -646,7 +700,7 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
             disabled={autofillLoading || openDaysCount === 0}
             className="press-fx flex items-center justify-center gap-1 font-body text-sm font-semibold whitespace-nowrap disabled:opacity-50 px-1"
             style={{ color: ACCENT, minHeight: 44 }}
-            title="Adds up to 4 suggested posts to open days — nothing is planned until you confirm each one"
+            title="Adds about 3 suggested posts a week to open days, mixed across categories — nothing is planned until you confirm each one"
           >
             <Sparkles size={14} />
             {autofillLoading ? "Filling…" : "Auto-fill month"}
@@ -660,6 +714,29 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
             <button onClick={() => setAutofillNote("")} className="press-fx flex items-center justify-center flex-shrink-0" style={{ color: UI.inkSoft, width: 44, height: 44, margin: "-12px -12px -12px 0" }} aria-label="Dismiss">
               <X size={13} />
             </button>
+          </div>
+        )}
+
+        {!loading && suggestedCount > 0 && (
+          <div className="flex items-center gap-2 mb-4 flex-wrap">
+            <span className="font-body text-xs font-semibold flex-1 whitespace-nowrap" style={{ color: UI.inkSoft }}>
+              {suggestedCount} suggestion{suggestedCount === 1 ? "" : "s"}
+            </span>
+            <button type="button" onClick={confirmAllSuggested} disabled={bulkBusy} className="press-fx inline-flex items-center gap-1 font-body text-xs font-bold rounded-md px-3 disabled:opacity-50" style={{ minHeight: 44, background: ACCENT, color: WHITE }}>
+              <Check size={13} /> Confirm all
+            </button>
+            {clearablePosts.length > 0 && (
+              <button
+                type="button"
+                onClick={clearAllSuggested}
+                onBlur={() => setClearArmed(false)}
+                disabled={bulkBusy}
+                className="press-fx font-body text-xs font-bold rounded-md px-3 disabled:opacity-50"
+                style={{ minHeight: 44, border: `1px solid ${clearArmed ? "#C0392B" : UI.line}`, color: clearArmed ? "#C0392B" : UI.ink, background: UI.card }}
+              >
+                {clearArmed ? `Tap again to clear ${clearablePosts.length}` : "Clear all"}
+              </button>
+            )}
           </div>
         )}
 
@@ -880,7 +957,7 @@ function AgendaDay({ day, todayKey, onAdd, handlers, dnd, bare = false }) {
   );
 }
 
-function PostRow({ post, draggable, onConfirm, onDismiss, onEdit, onTogglePosted }) {
+function PostRow({ post, draggable, onConfirm, onDismiss, onSwap, onEdit, onTogglePosted }) {
   const color = CATEGORIES[post.category]?.color || UI.inkSoft;
   const drag = draggable ? { ...postDragProps(post), style: { cursor: "grab" } } : {};
   if (post.status === "suggested") {
@@ -900,6 +977,11 @@ function PostRow({ post, draggable, onConfirm, onDismiss, onEdit, onTogglePosted
           </div>
           <div className="flex gap-1.5 mt-1.5">
             <button onClick={() => onConfirm(post.id)} className="press-fx font-body text-xs font-bold rounded-md px-2.5" style={{ minHeight: 44, background: ACCENT, color: WHITE }}>Confirm</button>
+            {post.source === "autofill" && (
+              <button onClick={() => onSwap(post)} className="press-fx inline-flex items-center gap-1 font-body text-xs font-bold rounded-md px-2.5" style={{ minHeight: 44, border: `1px solid ${UI.line}`, color: UI.ink, background: UI.card }} title="Swap for another idea in this category">
+                <Shuffle size={12} /> Swap
+              </button>
+            )}
             <button onClick={() => onDismiss(post)} className="press-fx font-body text-xs font-bold rounded-md px-2.5" style={{ minHeight: 44, border: `1px solid ${UI.line}`, color: UI.ink, background: UI.card }}>Dismiss</button>
           </div>
         </div>
@@ -1124,7 +1206,7 @@ function WeekView({ posts, focusMonth, weekIndex, setWeekIndex, todayKey, holida
   );
 }
 
-function WeekCard({ post, draggable, onConfirm, onDismiss, onEdit, onTogglePosted }) {
+function WeekCard({ post, draggable, onConfirm, onDismiss, onSwap, onEdit, onTogglePosted }) {
   const color = CATEGORIES[post.category]?.color || UI.inkSoft;
   const suggested = post.status === "suggested";
   const iconButton = { width: 28, height: 28 };
@@ -1156,6 +1238,11 @@ function WeekCard({ post, draggable, onConfirm, onDismiss, onEdit, onTogglePoste
             <button type="button" onClick={() => onConfirm(post.id)} className="press-fx flex items-center justify-center rounded" style={{ ...iconButton, color: WHITE, background: ACCENT }} aria-label="Confirm suggestion" title="Confirm">
               <Check size={14} />
             </button>
+            {post.source === "autofill" && (
+              <button type="button" onClick={() => onSwap(post)} className="press-fx flex items-center justify-center rounded" style={{ ...iconButton, color: UI.inkSoft }} aria-label="Swap for another idea" title="Swap for another idea">
+                <Shuffle size={13} />
+              </button>
+            )}
             <button type="button" onClick={() => onDismiss(post)} className="press-fx flex items-center justify-center rounded" style={{ ...iconButton, color: UI.inkSoft }} aria-label="Dismiss suggestion" title="Dismiss">
               <X size={14} />
             </button>
@@ -1338,6 +1425,81 @@ function IdeaModal({ editing, setEditing, onSave, onClose }) {
   );
 }
 
+// The built-in idea library, one category at a time. Picking an idea fills in
+// the title and category, both still editable afterwards.
+function IdeaPicker({ title, category, onPick }) {
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState(category);
+  const group = IDEA_GROUPS.find((g) => g.category === tab) || IDEA_GROUPS[0];
+
+  function toggle() {
+    if (!open) setTab(category);
+    setOpen(!open);
+  }
+
+  function surprise() {
+    // Any category while the library is closed; the one on screen once it's open.
+    const from = open ? group.category : IDEA_GROUPS[Math.floor(Math.random() * IDEA_GROUPS.length)].category;
+    const idea = randomIdea({ category: from, exclude: [title] });
+    if (idea) onPick(idea);
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" onClick={toggle} className="press-fx flex items-center gap-1 font-body text-xs font-bold" style={{ color: ACCENT, minHeight: 44 }} aria-expanded={open}>
+          <ChevronDown size={14} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform 0.15s" }} />
+          Browse post ideas
+        </button>
+        <button type="button" onClick={surprise} className="press-fx flex items-center gap-1 font-body text-xs font-bold" style={{ color: ACCENT, minHeight: 44 }}>
+          <Shuffle size={13} /> Random idea
+        </button>
+      </div>
+      {open && (
+        <div className="rounded-lg overflow-hidden" style={{ border: `1.5px solid ${UI.line}` }}>
+          <div className="flex flex-wrap gap-1.5 p-2" style={{ background: UI.stone }} role="group" aria-label="Idea categories">
+            {IDEA_GROUPS.map((g) => {
+              const on = g === group;
+              const { color } = CATEGORIES[g.category];
+              return (
+                <button
+                  key={g.category}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setTab(g.category)}
+                  className="press-fx inline-flex items-center gap-1.5 rounded-full px-2.5 font-body text-xs font-bold"
+                  style={{ minHeight: 36, background: on ? mixWithWhite(color, 0.85) : UI.card, border: `1.5px solid ${on ? color : UI.line}`, color: UI.ink }}
+                >
+                  <CategoryDot category={g.category} size={7} />
+                  {g.label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="overflow-y-auto" style={{ maxHeight: 220 }}>
+            {group.ideas.map((idea) => {
+              const on = idea === title;
+              return (
+                <button
+                  key={idea}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => onPick({ title: idea, category: group.category })}
+                  className="flex items-center justify-between gap-2 w-full text-left px-3 font-body text-sm"
+                  style={{ minHeight: 44, borderTop: `1px solid ${UI.line}`, color: UI.ink, background: on ? mixWithWhite(ACCENT, 0.92) : UI.card }}
+                >
+                  {idea}
+                  {on && <Check size={14} className="flex-shrink-0" style={{ color: ACCENT }} />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PostModal({ editing, setEditing, onSave, onDelete, onCreatePost, onClose }) {
   const dateLabel = editing.date
     ? new Date(`${editing.date}T00:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })
@@ -1359,6 +1521,8 @@ function PostModal({ editing, setEditing, onSave, onDelete, onCreatePost, onClos
             autoFocus
           />
         </label>
+
+        <IdeaPicker title={editing.title} category={editing.category} onPick={(idea) => setEditing((f) => ({ ...f, ...idea }))} />
 
         <label className="block">
           <FieldLabel>DATE</FieldLabel>

@@ -2,8 +2,9 @@ import { requireUser } from "../../_lib/session.mjs";
 import { json } from "../../_lib/auth.mjs";
 import { logEvent } from "../../_lib/activity.mjs";
 import { hasRoomForIdea, hasRoomForPost, MAX_CONTENT_IDEAS, PLAN_FULL } from "../../_lib/limits.mjs";
+import { PLAN_CATEGORY_KEYS } from "../../../src/lib/postIdeas.mjs";
 
-const CATEGORIES = new Set(["community", "listing", "promo", "bts"]);
+const CATEGORIES = new Set(PLAN_CATEGORY_KEYS);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function toIdea(r) {

@@ -3,8 +3,9 @@ import { json } from "../../_lib/auth.mjs";
 import { logEvent } from "../../_lib/activity.mjs";
 import { sendErrorAlert } from "../../_lib/alerts.mjs";
 import { hasRoomForPost, isPlannableMonth, PLAN_FULL } from "../../_lib/limits.mjs";
+import { PLAN_CATEGORY_KEYS } from "../../../src/lib/postIdeas.mjs";
 
-const CATEGORIES = new Set(["community", "listing", "promo", "bts"]);
+const CATEGORIES = new Set(PLAN_CATEGORY_KEYS);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // Materializes each active recurring topic into a suggested post for the
@@ -36,6 +37,40 @@ export async function generateRecurringPosts(db, userId, month) {
            t.title, t.category, 'suggested', 'recurring', t.id
       FROM claimed c
       JOIN content_recurring_topics t ON t.id = c.topic_id
+  `;
+}
+
+// "?ids=1,2,3" on PATCH and DELETE: the suggestions "Confirm all" and "Clear
+// all" act on. Named one by one rather than as "everything this month", so
+// only what the agent was looking at is touched. Null when it isn't a list of
+// ids; `undefined` when the request isn't a bulk one at all.
+export function parseBulkIds(params) {
+  if (!params.has("ids")) return undefined;
+  const parts = params.get("ids").split(",");
+  if (parts.length > 500 || !parts.every((p) => /^[1-9]\d{0,8}$/.test(p))) return null;
+  return [...new Set(parts.map(Number))];
+}
+
+// Both only ever touch posts still in 'suggested', so one confirmed meanwhile
+// in another tab is never cleared.
+export async function confirmSuggestions(db, userId, ids) {
+  await db.sql`
+    UPDATE content_posts SET status = 'confirmed'
+     WHERE id = ANY(${ids}) AND user_id = ${userId} AND status = 'suggested'
+  `;
+}
+
+// Puts saved ideas back on the list, like dismissing them one at a time does.
+export async function clearSuggestions(db, userId, ids) {
+  await db.sql`
+    WITH removed AS (
+      DELETE FROM content_posts
+       WHERE id = ANY(${ids}) AND user_id = ${userId} AND status = 'suggested'
+      RETURNING idea_id
+    )
+    UPDATE content_ideas SET added_at = NULL
+     WHERE user_id = ${userId}
+       AND id IN (SELECT idea_id FROM removed WHERE idea_id IS NOT NULL)
   `;
 }
 
@@ -129,7 +164,15 @@ export async function onRequestPatch({ request, env }) {
   if (auth.error) return auth.error;
   const { userId, db } = auth;
 
-  const id = Number(new URL(request.url).searchParams.get("id"));
+  const params = new URL(request.url).searchParams;
+  const ids = parseBulkIds(params);
+  if (ids === null) return json({ error: "Invalid post ids." }, { status: 400 });
+  if (ids) {
+    await confirmSuggestions(db, userId, ids);
+    return json({ ok: true });
+  }
+
+  const id = Number(params.get("id"));
   if (!Number.isInteger(id)) return json({ error: "Invalid post id." }, { status: 400 });
 
   const body = await request.json().catch(() => null);
@@ -186,7 +229,15 @@ export async function onRequestDelete({ request, env }) {
   if (auth.error) return auth.error;
   const { userId, db } = auth;
 
-  const id = Number(new URL(request.url).searchParams.get("id"));
+  const params = new URL(request.url).searchParams;
+  const ids = parseBulkIds(params);
+  if (ids === null) return json({ error: "Invalid post ids." }, { status: 400 });
+  if (ids) {
+    await clearSuggestions(db, userId, ids);
+    return json({ ok: true });
+  }
+
+  const id = Number(params.get("id"));
   if (!Number.isInteger(id)) return json({ error: "Invalid post id." }, { status: 400 });
 
   // Dismissing a suggestion that came from a saved idea puts the idea back

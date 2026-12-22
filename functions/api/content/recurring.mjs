@@ -1,8 +1,9 @@
 import { requireUser } from "../../_lib/session.mjs";
 import { json } from "../../_lib/auth.mjs";
 import { hasRoomForTopic, MAX_RECURRING_TOPICS } from "../../_lib/limits.mjs";
+import { PLAN_CATEGORY_KEYS } from "../../../src/lib/postIdeas.mjs";
 
-const CATEGORIES = new Set(["community", "listing", "promo", "bts"]);
+const CATEGORIES = new Set(PLAN_CATEGORY_KEYS);
 
 function toTopic(r) {
   return {

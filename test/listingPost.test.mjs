@@ -29,6 +29,12 @@ describe("parsePlannedListing", () => {
     assert.deepEqual(parsePlannedListing("419 Tall Oaks Dr"), { address: "419 Tall Oaks Dr", templateKey: null });
   });
 
+  test("a library idea sets the post type but never the address", () => {
+    assert.deepEqual(parsePlannedListing("Just listed"), { address: "", templateKey: "just_listed" });
+    assert.deepEqual(parsePlannedListing("Price reductions"), { address: "", templateKey: "price_improvement" });
+    assert.deepEqual(parsePlannedListing("Luxury home tours"), { address: "", templateKey: null });
+  });
+
   test("a hyphenated address isn't split", () => {
     assert.equal(parsePlannedListing("12-14 Main St — Coming Soon").address, "12-14 Main St");
   });

@@ -432,6 +432,8 @@ function PostsSection({ onSwitchTool }) {
 
 const PLANNED_POST_TYPES = {
   listing: { label: "Listing", color: "#0043FF" },
+  buyer: { label: "Buyer tips", color: "#0B8A9E" },
+  seller: { label: "Seller tips", color: "#B8860B" },
   community: { label: "Community", color: "#0F9D58" },
   promo: { label: "Promo", color: "#E8792E" },
   bts: { label: "Behind the scenes", color: "#7B3FE4" },
