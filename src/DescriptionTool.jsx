@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Copy, Check, Shuffle, ArrowDown, Home, Building2, Warehouse, Building, Caravan, AlertTriangle, ShieldCheck, FileText, Facebook } from "lucide-react";
+import { Copy, Check, Shuffle, ArrowDown, Home, Building2, Warehouse, Building, Caravan, AlertTriangle, ShieldCheck, FileText, Facebook, Sparkles } from "lucide-react";
 import {
   UI, ACCENT, ACCENT_PRESETS, WHITE, mixWithWhite, TopNav,
   peekDraftHandoff, clearDraftHandoff, loadPostDrafts, SaveForLaterButton,
@@ -163,6 +163,28 @@ export function DescriptionTool({ onSwitchTool, onGoHome }) {
       setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopyError("Couldn't copy — try selecting and copying the text manually.");
+    }
+  };
+
+  // Not an API call — this just builds a prompt the agent pastes into
+  // whatever AI chat app (ChatGPT, Claude, Gemini) they already pay for,
+  // so PostKey never has to run or bill for the generation itself.
+  const buildAiPrompt = () => {
+    const kind = isFacebook ? "social media post" : "listing description";
+    return `I'm a real estate agent. Here's a ${kind} I put together:\n\n"""\n${description}\n"""\n\nPlease rewrite this into 2-3 different versions with a more engaging, natural voice — vary the opening line and pacing between them. Keep every fact and detail exactly as given; don't invent or embellish anything (no amenities, condition claims, or numbers that aren't already here). Keep each version a similar length to the original.`;
+  };
+
+  const [promptCopied, setPromptCopied] = useState(false);
+  const [promptCopyError, setPromptCopyError] = useState("");
+  const copyAiPrompt = async () => {
+    if (!description) return;
+    try {
+      await navigator.clipboard.writeText(buildAiPrompt());
+      setPromptCopied(true);
+      setPromptCopyError("");
+      setTimeout(() => setPromptCopied(false), 2000);
+    } catch {
+      setPromptCopyError("Couldn't copy — try selecting and copying the text manually.");
     }
   };
 
@@ -376,6 +398,17 @@ export function DescriptionTool({ onSwitchTool, onGoHome }) {
                 {copyError && (
                   <p className="font-body text-xs mt-2" style={{ color: UI.inkSoft }}>{copyError}</p>
                 )}
+                <button
+                  onClick={copyAiPrompt}
+                  disabled={!description}
+                  className="press-fx w-full mt-2 rounded-lg font-body font-semibold text-xs flex items-center justify-center gap-2 transition border disabled:opacity-40"
+                  style={{ minHeight: 44, background: promptCopied ? mixWithWhite(ACCENT, 0.85) : UI.card, color: ACCENT, borderColor: mixWithWhite(ACCENT, 0.6) }}
+                >
+                  {promptCopied ? <Check size={14} /> : <Sparkles size={14} />} {promptCopied ? "Prompt copied!" : "Copy AI prompt"}
+                </button>
+                {promptCopyError && (
+                  <p className="font-body text-xs mt-2" style={{ color: UI.inkSoft }}>{promptCopyError}</p>
+                )}
                 <div className="flex justify-center mt-3">
                   {/* The variant rides along in the saved form so reopening the
                       draft gives back the wording that was saved, not the
@@ -425,6 +458,7 @@ export function DescriptionTool({ onSwitchTool, onGoHome }) {
               </div>
               <p className="font-body text-xs mt-3" style={{ color: UI.inkSoft }}>
                 This is assembled from what you typed above — nothing here is invented. Always double-check facts before publishing{isFacebook ? " to Facebook" : " to Zillow, Redfin, or Realtor.com"}.
+                {" "}"Copy AI prompt" gives you a ready-made request to paste into ChatGPT, Claude, or Gemini if you'd like it rewritten in your own voice.
               </p>
             </div>
           </div>
