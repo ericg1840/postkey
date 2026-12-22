@@ -3,6 +3,11 @@
 // the node test runner can import it — the component file is JSX.
 import { rotateBlocks } from "./description.mjs";
 
+// How a Facebook post is put together. "emoji" is the original bulleted
+// format and the only one that follows the tone; the others have a voice of
+// their own.
+export const FB_STYLES = ["story", "quick", "lifestyle", "emoji"];
+
 export const TONES = ["warm", "luxury", "modern", "straightforward"];
 
 // Property type just changes the noun used throughout the copy — kept
@@ -17,6 +22,7 @@ export const PROPERTY_NOUNS = {
 
 export const DEFAULTS = {
   format: "mls",
+  fbStyle: "story",
   propertyType: "home",
   tone: "warm",
   address: "419 Tall Oaks Dr, Warminster",
@@ -292,8 +298,9 @@ const CLOSINGS = {
   ],
 };
 
+// Leaves acronyms alone: "HVAC", not "hVAC".
 function lowerFirst(s) {
-  return s ? s.charAt(0).toLowerCase() + s.slice(1) : s;
+  return s && !/^[A-Z][A-Z0-9]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s;
 }
 
 function pick(pool, variant) {
@@ -576,7 +583,269 @@ function fbPick(pool, variant, stride, offset = 0) {
 // repeat the same emoji bullet after bullet.
 const FB_BULLET_EMOJIS = ["🛋️", "🍽️", "🚪", "🎮", "🔧", "🎨", "🧺", "🪟", "🧱", "🌟"];
 
+// Two tags for the town, then five generic ones starting at a different spot
+// in the pool each variant.
+function hashtagLine(form, variant) {
+  const placeTag = slugifyTag(form.neighborhood);
+  const generic = Array.from({ length: 5 }, (_, i) => FB_HASHTAGS[(variant * 5 + i) % FB_HASHTAGS.length]);
+  return [...new Set([
+    ...(placeTag ? [`#${placeTag}`, `#${placeTag}RealEstate`] : []),
+    ...generic,
+  ])].join(" ");
+}
+
+// ---- Story, Quick and Lifestyle posts ----
+// Each opens with a hook and ends with an invitation. `at` is the address
+// with its town, `street` without; `town` may be blank. The pools differ in
+// length so the hook and the closing don't always arrive as the same pair.
+const STORY_HOOKS = [
+  ({ street, town }) => `If you've been waiting for the right place${town ? ` in ${town}` : ""}, take a look at ${street}. 🌳`,
+  ({ at }) => `Let me show you around ${at}. 🏡`,
+  ({ at }) => `Some homes are better walked through than scrolled past. Come see ${at}. 🚪`,
+  ({ street, town }) => `There's a new front door to open${town ? ` in ${town}` : ""}: ${street}. 🔑`,
+  ({ at }) => `Got a minute? Take a quick walk through ${at} with me. 👋`,
+  ({ street, town }) => `Thinking about a move${town ? ` in ${town}` : ""}? Start with ${street}. 🌳`,
+];
+const STORY_INSIDE = [
+  (list) => `Inside, you'll find ${list}.`,
+  (list) => `Step inside to ${list}.`,
+  (list) => `Head inside for ${list}.`,
+];
+const STORY_HIGHLIGHT = [
+  (h) => `At the heart of it all: the ${h}.`,
+  (h) => `The part I'd show you first? The ${h}.`,
+  (h) => `Be sure to see the ${h}.`,
+  (h) => `And then there's the ${h}.`,
+];
+const STORY_CLOSINGS = [
+  "Picture yourself here? Send me a message to schedule your tour!",
+  "Want to see it in person? Message me and we'll find a time.",
+  "Photos only tell part of the story. Reach out and come walk through it!",
+  "Send me a message with any questions, or to set up a tour!",
+  "If this one caught your eye, message me and let's go see it.",
+];
+
+const QUICK_HOOKS = [
+  ({ street, town }) => `Just listed${town ? ` in ${town}` : ""}: ${street}. 🏡`,
+  ({ street, town }) => `New${town ? ` in ${town}` : " on the market"}: ${street}. 🔑`,
+  ({ at }) => `Now on the market: ${at}. 📣`,
+  ({ at }) => `Here's the quick tour of ${at}. 👇`,
+  ({ at }) => `Save this one: ${at}. 📌`,
+  ({ at }) => `For sale: ${at}. 🏠`,
+];
+const QUICK_SUMMARY = [
+  "is packed with the spaces people actually use",
+  "has plenty to see",
+  "is ready for you to tour",
+];
+const QUICK_CLOSINGS = [
+  "Homes like this don't come around often. Reach out today to set up a tour. 📲",
+  "Want a closer look? Message me to book a showing. 📲",
+  "Questions? Ready to see it? Send me a message. 📲",
+  "Tours are booking now. Message me for a time. 📲",
+  "Like what you see? Let's set up a showing. 📲",
+];
+
+const LIFESTYLE_WELCOMES = [
+  ({ at }) => `Welcome to ${at}. ✨`,
+  ({ at }) => `That's ${at}. ✨`,
+  ({ at }) => `It's all here at ${at}. ✨`,
+];
+// For a listing with nothing below to picture.
+const LIFESTYLE_HOOKS = [
+  ({ at }) => `Imagine coming home to ${at}. ✨`,
+  ({ at }) => `Picture your next chapter at ${at}. ✨`,
+  ({ at }) => `Imagine your key in the door at ${at}. ✨`,
+];
+const LIFESTYLE_CLOSINGS = [
+  ({ street }) => `Come see ${street} in person. DM or call to schedule a tour!`,
+  () => "Come spend a few minutes here and see how it feels. Message me for a tour!",
+  ({ street }) => `Want to picture it for real? Message me to tour ${street}.`,
+  () => "Send me a message and I'll show you around!",
+  () => "Come take it all in. DM or call to set up a visit!",
+];
+
+// Moments the lifestyle opener can describe, each used only when the agent's
+// own words mention the thing it's about.
+const SCENES = [
+  { match: /\bfireplace\b/i, text: "winding down by the fireplace" },
+  { match: /\bkitchen\b.*\bisland\b|\bisland\b.*\bkitchen\b/i, text: "gathering around the kitchen island" },
+  { match: /\bdeck\b/i, text: "having your morning coffee on the deck" },
+  { match: /\bpatio\b/i, text: "spending an evening out on the patio" },
+  { match: /\bporch\b/i, text: "relaxing on the porch" },
+  { match: /\bbalcony\b/i, text: "stepping out onto the balcony" },
+  { match: /\bfire ?pit\b/i, text: "sitting around the fire pit" },
+  { match: /\bpool\b(?!\s*(?:table|house))/i, text: "spending an afternoon by the pool" },
+  { match: /\bsoaking tub\b/i, text: "sinking into the soaking tub at the end of the day" },
+];
+// "Room for a pool" isn't a pool, and nobody winds down by a sealed fireplace.
+const NOT_THERE = /\b(?:no|not|without|non[- ]?working|decorative|sealed|room for|space for|potential|possible|future|ready for|near|nearby|close to)\b/i;
+
+function scenesFor(lines) {
+  const real = lines.filter((line) => line && !NOT_THERE.test(line));
+  return SCENES.filter(({ match }) => real.some((line) => match.test(line))).map(({ text }) => text);
+}
+
+// Agents type features as labels ("Deck overlooking the backyard"), which
+// need an article inside a sentence. Only added when the thing being named is
+// a word known to be singular, so "hardwood floors" and "vinyl siding" (and
+// anything not recognized) are left as typed.
+const SINGULAR = /\b(?:area|attic|backyard|balcony|bar|basement|bathroom|bedroom|deck|den|driveway|fireplace|foyer|garage|garden|gazebo|gym|island|kitchen|laundry room|loft|mudroom|nook|office|pantry|patio|pergola|plan|playroom|pool|porch|room|shed|space|suite|sunroom|workshop|yard)$/i;
+function asPhrase(item) {
+  const text = lowerFirst(item);
+  if (/^(?:a|an|the|no|not|\d\S*|one|two|three|four|five|six|plenty|lots|tons|ample|extra|additional)\s/i.test(text)) return text;
+  const head = text.split(/,|\s(?:with|overlooking|off|in|on|throughout|for|that|featuring|leading|and|plus|w\/|from|at|to|near)\s/i)[0].trim();
+  // "Open-concept living and dining area" names its noun after the "and".
+  const named = SINGULAR.test(head) || /^[\w' -]+\b(?:living|kitchen|family) (?:and|&) [\w-]+ (?:area|room|space)\b/i.test(text);
+  if (!named) return text;
+  return `${/^(?:[aeio]|u(?!ni|se|ti))/i.test(text) && !/^one\b/i.test(text) ? "an" : "a"} ${text}`;
+}
+
+function countOf(value, noun) {
+  if (/^studio$/i.test(value)) return "studio";
+  return `${value} ${noun}${value === "1" ? "" : "s"}`;
+}
+
+// The address with and without its town, so a post can say "in Warminster"
+// once whether or not the agent typed the town into the address too.
+function placeParts(form) {
+  const town = form.neighborhood;
+  const segments = form.address.split(",");
+  const townAt = segments.findIndex((part, i) => i > 0 && addressNamesPlace(part, town));
+  if (townAt > 0) {
+    const street = segments.slice(0, townAt).join(",").trim();
+    return { street, town, at: `${street} in ${town}` };
+  }
+  if (!town || addressNamesPlace(form.address, town)) return { street: form.address, town: "", at: form.address };
+  return { street: form.address, town, at: `${form.address} in ${town}` };
+}
+
+const bullet = (text) => `• ${capFirst(text)}`;
+
+// The facts every style lists somewhere, in the words the agent typed.
+function extraFacts(form) {
+  return [
+    form.lotSize && formatLotSize(form.lotSize),
+    form.yearBuilt && `Built in ${form.yearBuilt}`,
+    form.updates && `Recent updates: ${form.updates}`,
+    form.amenities && `Community amenities: ${form.amenities}`,
+    form.nearby && `Close to ${lowerFirst(form.nearby)}`,
+    form.schoolDistrict,
+    form.conditionNote && `Good to know: ${lowerFirst(form.conditionNote)}`,
+  ].filter(Boolean);
+}
+
+function buildStoryPost(form, variant) {
+  const place = placeParts(form);
+  const features = parseLines(form.features);
+  const exterior = parseLines(form.exteriorFeatures);
+  // The first few features read as a walk through the home; the rest go in
+  // the list below, so a long list doesn't become one endless sentence.
+  const walk = [];
+  if (features.length) walk.push(fbPick(STORY_INSIDE, variant, 1)(joinList(features.slice(0, 3).map(asPhrase))));
+  if (form.highlight) walk.push(fbPick(STORY_HIGHLIGHT, variant, 1)(lowerFirst(stripLeadingArticle(form.highlight))));
+
+  const size = [form.beds && countOf(form.beds, "bedroom"), form.baths && countOf(form.baths, "bathroom")].filter(Boolean).join(" & ");
+  const bullets = [
+    size,
+    form.primarySuite && `A primary suite with ${lowerFirst(form.primarySuite)}`,
+    ...features.slice(3),
+    form.parking,
+    ...extraFacts(form),
+  ].filter(Boolean).map(bullet);
+  const label = `Here's what ${walk.length ? "else " : ""}you'll find${form.sqft ? ` across ${form.sqft} sq ft` : ""}:`;
+
+  return [
+    fbPick(STORY_HOOKS, variant, 1)(place),
+    walk.join(" "),
+    bullets.length ? [label, ...bullets].join("\n") : form.sqft && `${form.sqft} sq ft in all.`,
+    exterior.length && `Outside, you have ${joinList(exterior.map(asPhrase))}.`,
+    [`📍 ${place.town ? `${place.street}, ${place.town}` : place.street}`, form.price && `💰 Offered at ${form.price}`].filter(Boolean).join("\n"),
+    form.cta || fbPick(STORY_CLOSINGS, variant, 1),
+  ];
+}
+
+function buildQuickPost(form, variant) {
+  const noun = PROPERTY_NOUNS[form.propertyType] || PROPERTY_NOUNS.home;
+  const size = [
+    form.beds && (/^studio$/i.test(form.beds) ? "studio" : `${form.beds}-bedroom`),
+    form.baths && `${form.baths}-bathroom`,
+  ].filter(Boolean).join(", ");
+  const summary = fbPick(QUICK_SUMMARY, variant, 1);
+  const inside = [
+    ...(form.highlight ? [form.highlight] : []),
+    ...parseLines(form.features),
+    form.primarySuite && `Primary suite with ${lowerFirst(form.primarySuite)}`,
+  ].filter(Boolean);
+  const outside = [...parseLines(form.exteriorFeatures), form.parking && stripLeadingArticle(form.parking)].filter(Boolean);
+  const outsideLabel = !form.parking ? "Outside:" : outside.length > 1 ? "Outside & parking:" : "Parking:";
+  const extras = extraFacts(form);
+
+  return [
+    fbPick(QUICK_HOOKS, variant, 1)(placeParts(form)),
+    (size || form.sqft) && `This ${size ? `${size} ` : ""}${noun} ${form.sqft ? `spans ${form.sqft} sq ft and ` : ""}${summary}.`,
+    inside.length && ["Inside highlights:", ...inside.map(bullet)].join("\n"),
+    outside.length && [outsideLabel, ...outside.map(bullet)].join("\n"),
+    extras.length && ["Also worth knowing:", ...extras.map((x) => bullet(x.replace(/^Good to know: /, "")))].join("\n"),
+    [form.price && `Offered at ${form.price}.`, form.cta || fbPick(QUICK_CLOSINGS, variant, 1)].filter(Boolean).join(" "),
+  ];
+}
+
+function buildLifestylePost(form, variant) {
+  const place = placeParts(form);
+  const noun = PROPERTY_NOUNS[form.propertyType] || PROPERTY_NOUNS.home;
+  const features = parseLines(form.features);
+  const exterior = parseLines(form.exteriorFeatures);
+  const scenes = scenesFor([form.highlight, form.primarySuite, ...features, ...exterior]);
+  const first = scenes[variant % scenes.length];
+  const second = scenes[(variant + 1) % scenes.length];
+  const hook = scenes.length
+    ? `Imagine ${first}${second !== first ? `, or ${second}` : ""}. ${fbPick(LIFESTYLE_WELCOMES, variant, 1)(place)}`
+    : fbPick(LIFESTYLE_HOOKS, variant, 1)(place);
+
+  const size = joinList([
+    form.beds && countOf(form.beds, "bedroom"),
+    form.baths && countOf(form.baths, "bathroom"),
+    form.sqft && `${form.sqft} sq ft`,
+  ].filter(Boolean));
+  // Only a home with the bedrooms to back it up gets "room to spread out".
+  const pitch = Number(form.beds) >= 3 ? "gives you room to spread out" : "has a lot to offer";
+
+  const isLower = (line) => /\b(?:basement|lower level)\b/i.test(line);
+  const row = (label, items) => items.length > 0 && `• ${label}: ${capFirst(joinList(items.map((x, i) => (i ? lowerFirst(x) : x))))}.`;
+  const rows = [
+    row("Inside", [form.highlight, ...features.filter((x) => !isLower(x))].filter(Boolean)),
+    row("Primary suite", [stripLeadingArticle(form.primarySuite)].filter(Boolean)),
+    row("Lower level", features.filter(isLower)),
+    row("Exterior", exterior),
+    row("Parking", [stripLeadingArticle(form.parking)].filter(Boolean)),
+    row("Lot", [form.lotSize && formatLotSize(form.lotSize)].filter(Boolean)),
+    row("Year built", [form.yearBuilt].filter(Boolean)),
+    row("Recent updates", [form.updates].filter(Boolean)),
+    row("Community", [form.amenities].filter(Boolean)),
+    row("Nearby", [form.nearby].filter(Boolean)),
+    row("Schools", [form.schoolDistrict].filter(Boolean)),
+    row("Good to know", [form.conditionNote].filter(Boolean)),
+  ].filter(Boolean);
+
+  return [
+    hook,
+    [size ? `With ${size}, this ${noun} ${pitch}${rows.length ? ":" : "."}` : "", ...rows].filter(Boolean).join("\n"),
+    [form.price && `Offered at ${form.price}.`, form.cta || fbPick(LIFESTYLE_CLOSINGS, variant, 1)(place)].filter(Boolean).join(" "),
+  ];
+}
+
+const FB_BUILDERS = { story: buildStoryPost, quick: buildQuickPost, lifestyle: buildLifestylePost };
+
 export function buildFacebookPost(rawForm, variant) {
+  const build = FB_BUILDERS[rawForm.fbStyle];
+  if (!build) return buildEmojiPost(rawForm, variant);
+  const form = tidyForm(rawForm);
+  if (!form.address) return "";
+  return [...build(form, variant), hashtagLine(form, variant)].filter(Boolean).join("\n\n");
+}
+
+function buildEmojiPost(rawForm, variant) {
   const form = tidyForm(rawForm);
   if (!form.address) return "";
   const tone = TONES.includes(form.tone) ? form.tone : "warm";
@@ -618,14 +887,7 @@ export function buildFacebookPost(rawForm, variant) {
 
   lines.push(`📲 ${form.cta || pick(CLOSINGS[tone], variant)}`, "");
 
-  const placeTag = slugifyTag(form.neighborhood);
-  // Five generic tags, starting at a different spot in the pool each variant.
-  const generic = Array.from({ length: 5 }, (_, i) => FB_HASHTAGS[(variant * 5 + i) % FB_HASHTAGS.length]);
-  const hashtags = [...new Set([
-    ...(placeTag ? [`#${placeTag}`, `#${placeTag}RealEstate`] : []),
-    ...generic,
-  ])];
-  lines.push(hashtags.join(" "));
+  lines.push(hashtagLine(form, variant));
 
   return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }

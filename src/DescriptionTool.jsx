@@ -15,7 +15,7 @@ import { AVOID, scanFairHousing } from "./lib/fairHousing.mjs";
 // with hashtags (buildFacebookPost) for Facebook/Instagram-style sharing.
 const FORMAT_OPTIONS = [
   { key: "mls", label: "MLS / Zillow", description: "Formal paragraph style", icon: FileText },
-  { key: "facebook", label: "Facebook Post", description: "Emoji highlights + hashtags", icon: Facebook },
+  { key: "facebook", label: "Facebook Post", description: "Ready-to-post caption + hashtags", icon: Facebook },
 ];
 
 // The noun each type puts in the copy lives in PROPERTY_NOUNS
@@ -26,6 +26,13 @@ const PROPERTY_TYPES = [
   { key: "townhome", label: "Townhome", icon: Building2 },
   { key: "multi", label: "Multi-family", icon: Warehouse },
   { key: "mobile", label: "Mobile home", icon: Caravan },
+];
+
+const FB_STYLE_OPTIONS = [
+  { key: "story", label: "Warm & conversational", description: "Walks people through the home" },
+  { key: "quick", label: "Quick & scannable", description: "Short lines and simple bullets" },
+  { key: "lifestyle", label: "Lifestyle", description: "Opens by picturing life there" },
+  { key: "emoji", label: "Emoji highlights", description: "An emoji for every feature" },
 ];
 
 const TONE_OPTIONS = [
@@ -59,19 +66,23 @@ function AutoTextarea({ value, minRows, ...props }) {
 // Where the page starts: a draft opened from Profile's Drafts list, else the
 // caption this tab was last working on, else the example. Restored forms
 // are laid over DEFAULTS so one saved before a field existed still has it.
+// Before there were Facebook styles every post was the emoji one, so a
+// post saved then keeps that wording.
+const restoreForm = (saved = {}) => ({ ...DEFAULTS, ...(saved.format === "facebook" ? { fbStyle: "emoji" } : null), ...saved });
+
 function initialState(userId) {
   const handoffId = peekDraftHandoff();
   const draft = handoffId ? loadPostDrafts().find((d) => d.id === handoffId && d.tool === "description") : null;
   if (draft) {
     const { variantOffset = 0, ...form } = draft.form || {};
-    return { form: { ...DEFAULTS, ...form }, variantOffset: Number(variantOffset) || 0, draftId: draft.id };
+    return { form: restoreForm(form), variantOffset: Number(variantOffset) || 0, draftId: draft.id };
   }
   const working = loadCaptionWorkingCopy(userId);
   if (working) {
     // Only keep the link to a draft that still exists: one deleted from
     // Profile since shouldn't be brought back by the next save.
     const draftId = working.draftId && loadPostDrafts().some((d) => d.id === working.draftId) ? working.draftId : null;
-    return { form: { ...DEFAULTS, ...working.form }, variantOffset: Number(working.variantOffset) || 0, draftId };
+    return { form: restoreForm(working.form), variantOffset: Number(working.variantOffset) || 0, draftId };
   }
   return { form: DEFAULTS, variantOffset: 0, draftId: null };
 }
@@ -88,6 +99,29 @@ function StepHeading({ n, title, subtitle, color = ACCENT }) {
       <div className="min-w-0">
         <h3 className="font-body text-sm font-semibold" style={{ color: UI.ink }}>{title}</h3>
         {subtitle && <p className="font-body text-xs mt-0.5" style={{ color: UI.inkSoft }}>{subtitle}</p>}
+      </div>
+    </div>
+  );
+}
+
+function OptionCards({ label, options, value, onChange }) {
+  return (
+    <div className="mb-4 last:mb-0">
+      <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>{label}</span>
+      <div className="grid grid-cols-2 gap-2">
+        {options.map(({ key, label: name, description }) => (
+          <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}
+            className="press-fx text-left p-3 rounded-lg transition"
+            style={{
+              borderStyle: "solid",
+              borderWidth: value === key ? 2.5 : 2,
+              borderColor: value === key ? ACCENT : UI.line,
+              background: value === key ? mixWithWhite(ACCENT, 0.92) : UI.card,
+            }}>
+            <div className="font-body text-xs font-bold" style={{ color: UI.ink }}>{name}</div>
+            <div className="font-body text-xs mt-0.5" style={{ color: UI.inkSoft }}>{description}</div>
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -204,7 +238,7 @@ export function DescriptionTool({ onSwitchTool, onGoHome }) {
           {/* LEFT: FORM */}
           <div className="grid gap-6">
             <section>
-              <StepHeading n={1} title="Format, property type & tone" subtitle="These shape the wording and layout of the output." color={ACCENT_PRESETS[0]} />
+              <StepHeading n={1} title={isFacebook ? "Format, property type & style" : "Format, property type & tone"} subtitle="These shape the wording and layout of the output." color={ACCENT_PRESETS[0]} />
               <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>OUTPUT FORMAT</span>
               <div className="grid grid-cols-2 gap-2 mb-4">
                 {FORMAT_OPTIONS.map(({ key, label, description: d, icon: Icon }) => (
@@ -241,22 +275,13 @@ export function DescriptionTool({ onSwitchTool, onGoHome }) {
                 ))}
               </div>
 
-              <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>TONE</span>
-              <div className="grid grid-cols-2 gap-2">
-                {TONE_OPTIONS.map(({ key, label, description: d }) => (
-                  <button key={key} type="button" onClick={() => setForm((f) => ({ ...f, tone: key }))}
-                    className="press-fx text-left p-3 rounded-lg transition"
-                    style={{
-                      borderStyle: "solid",
-                      borderWidth: form.tone === key ? 2.5 : 2,
-                      borderColor: form.tone === key ? ACCENT : UI.line,
-                      background: form.tone === key ? mixWithWhite(ACCENT, 0.92) : UI.card,
-                    }}>
-                    <div className="font-body text-xs font-bold" style={{ color: UI.ink }}>{label}</div>
-                    <div className="font-body text-xs mt-0.5" style={{ color: UI.inkSoft }}>{d}</div>
-                  </button>
-                ))}
-              </div>
+              {isFacebook && (
+                <OptionCards label="POST STYLE" options={FB_STYLE_OPTIONS} value={form.fbStyle} onChange={(key) => setForm((f) => ({ ...f, fbStyle: key }))} />
+              )}
+              {/* The other Facebook styles each have their own voice. */}
+              {(!isFacebook || form.fbStyle === "emoji") && (
+                <OptionCards label="TONE" options={TONE_OPTIONS} value={form.tone} onChange={(key) => setForm((f) => ({ ...f, tone: key }))} />
+              )}
             </section>
 
             <section className="rounded-2xl p-4 sm:p-5" style={{ background: UI.card, border: `2px solid ${UI.ink}` }}>
