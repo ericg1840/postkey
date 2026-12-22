@@ -138,11 +138,11 @@ export function AuthScreen({ initialMode = "login", onBack, onModeChange, onPriv
         <form onSubmit={submit} className="grid gap-3.5">
           {mode === "signup" && (
             <AuthField icon={User}>
-              <input className="auth-input" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Your name" required />
+              <input className="auth-input" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Your name" aria-label="Your name" required />
             </AuthField>
           )}
           <AuthField icon={Mail}>
-            <input type="email" className="auth-input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" required />
+            <input type="email" className="auth-input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" aria-label="Email" required />
           </AuthField>
           {mode !== "forgot" && (
             <AuthField icon={Lock} trailing={
@@ -156,6 +156,7 @@ export function AuthScreen({ initialMode = "login", onBack, onModeChange, onPriv
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Password"
+                aria-label="Password"
                 minLength={8}
                 required
               />
