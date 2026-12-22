@@ -11,6 +11,12 @@ export function csvCell(value) {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
+// Pulled into memory and built as one CSV string below, so an unbounded
+// query would grow the Worker's memory and CPU time with the table forever.
+// Comfortably past any user count this app has today — raise it, or move to
+// a paginated/streaming export, only once it's actually been hit.
+const EXPORT_ROW_LIMIT = 50_000;
+
 export async function onRequestGet({ request, env }) {
   const admin = await requireAdmin(request, env);
   if (admin.error) return admin.error;
@@ -22,7 +28,13 @@ export async function onRequestGet({ request, env }) {
     FROM users u
     LEFT JOIN subscriptions s ON s.user_id = u.id
     ORDER BY u.created_at DESC
+    LIMIT ${EXPORT_ROW_LIMIT + 1}
   `;
+  const truncated = rows.length > EXPORT_ROW_LIMIT;
+  if (truncated) {
+    rows.length = EXPORT_ROW_LIMIT;
+    console.error(`users-export hit the ${EXPORT_ROW_LIMIT}-row cap — raise EXPORT_ROW_LIMIT or add pagination`);
+  }
 
   const header = ["Email", "Signup Date", "Last Login", "Subscription Tier", "Monthly Amount (USD)", "Account Status"];
   const lines = [header.map(csvCell).join(",")];
@@ -46,6 +58,8 @@ export async function onRequestGet({ request, env }) {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="postkey-users-${new Date().toISOString().slice(0, 10)}.csv"`,
+      "X-Export-Row-Count": String(rows.length),
+      "X-Export-Truncated": String(truncated),
     },
   });
 }
