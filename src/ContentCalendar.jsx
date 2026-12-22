@@ -951,18 +951,16 @@ function AgendaDay({ day, todayKey, onAdd, handlers, dnd, bare = false }) {
   const isDrop = dnd?.dropTarget === day.date;
   return (
     <div
-      className="py-0.5 rounded-md"
-      style={{ ...(bare ? {} : { borderTop: `1px solid ${UI.line}` }), ...(isDrop ? { background: mixWithWhite(ACCENT, 0.9) } : {}) }}
+      className={`py-0.5 rounded-md ${day.holiday ? "-mx-2 px-2" : ""}`}
+      style={{ ...(bare ? {} : { borderTop: `1px solid ${UI.line}` }), ...(day.holiday ? { background: mixWithWhite(HOLIDAY_COLOR, 0.9) } : {}), ...(isDrop ? { background: mixWithWhite(ACCENT, 0.9) } : {}) }}
       {...(dnd?.enabled ? dnd.dropProps(day.date) : {})}
     >
-      <div className="flex items-baseline gap-2 py-2 flex-wrap">
+      <div className={`flex ${day.holiday ? "items-center" : "items-baseline"} gap-2 py-2 flex-wrap`}>
         <span className="font-body text-[13.5px] font-semibold" style={{ color: day.date === todayKey ? ACCENT : UI.ink }}>{day.num}</span>
         <span className="font-body text-xs" style={{ color: UI.inkSoft }}>{day.dow}</span>
         {day.holiday && (
-          <span
-            className="font-body text-[11px] font-semibold rounded-full px-2 py-0.5"
-            style={{ background: mixWithWhite(ACCENT, 0.9), color: ACCENT }}
-          >
+          <span className="inline-flex items-center gap-1.5 font-body text-xs font-bold" style={{ color: HOLIDAY_COLOR }}>
+            <HolidayBadge name={day.holiday} />
             {day.holiday}
           </span>
         )}
@@ -1217,13 +1215,14 @@ function WeekView({ posts, focusMonth, weekIndex, setWeekIndex, todayKey, holida
               aria-label={dayAriaLabel(dateKey, holiday, dayPosts.length)}
               {...(dnd?.enabled ? dnd.dropProps(dateKey) : {})}
             >
-              <div className="px-2 py-1.5" style={{ background: UI.stone, borderBottom: `1px solid ${UI.line}` }}>
+              <div className="px-2 py-1.5 relative" style={{ background: holiday ? mixWithWhite(HOLIDAY_COLOR, 0.85) : UI.stone, borderBottom: `1px solid ${UI.line}` }}>
                 <div className="font-mono text-[10.5px] uppercase" style={{ color: UI.inkSoft }}>{date.toLocaleDateString("en-US", { weekday: "short" })}</div>
                 <div className="font-body text-sm font-bold" style={{ color: isToday ? ACCENT : dateKey < todayKey ? UI.inkSoft : UI.ink }}>{date.getDate()}</div>
+                {holiday && <span className="absolute top-2 right-2"><HolidayBadge name={holiday} /></span>}
               </div>
               <div className="flex-1 flex flex-col gap-1.5 p-1.5">
                 {holiday && (
-                  <span className="font-body text-[10.5px] font-semibold rounded px-1.5 py-0.5 truncate" style={{ background: mixWithWhite(ACCENT, 0.9), color: ACCENT }} title={holiday}>
+                  <span className="font-body text-[11px] font-bold leading-tight px-0.5" style={{ color: HOLIDAY_COLOR }}>
                     {holiday}
                   </span>
                 )}
