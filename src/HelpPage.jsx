@@ -104,6 +104,14 @@ export function HelpPage({ onSwitchTool, onGoHome }) {
             </p>
           </FaqItem>
 
+          <FaqItem question="How do I make a carousel?">
+            <Ol>
+              <li>In the <strong>Listings</strong> tool, choose a design, then turn on <strong>Make it a carousel</strong> below your photos.</li>
+              <li>Add more photos, with captions if you like. Your design becomes the cover, and details and contact slides are added for you.</li>
+              <li>Click <strong>Download slides</strong>, then select them in order when you create your post on Instagram or Facebook. A carousel holds up to 10 slides.</li>
+            </Ol>
+          </FaqItem>
+
           <FaqItem question="Can I post straight to Facebook?">
             <p>
               Yes — the <strong>Share to Facebook</strong> button uses your phone's share sheet where available. On desktop, or if direct
