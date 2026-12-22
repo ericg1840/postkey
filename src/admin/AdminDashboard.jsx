@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Users, CreditCard, DollarSign, UserPlus, Download, MoreVertical, X, ArrowLeft, Activity, Image, Link2, Eye, CheckCircle2, Search, TrendingDown, BarChart3 } from "lucide-react";
+import { Users, CreditCard, DollarSign, UserPlus, Download, MoreVertical, X, ArrowLeft, Activity, Image, Link2, Eye, CheckCircle2, Search, TrendingDown, BarChart3, Globe } from "lucide-react";
 import { UI, ACCENT, WHITE, ERROR } from "../shared.jsx";
 import { api } from "../auth/AuthContext.jsx";
 
@@ -412,6 +412,37 @@ function TopPages({ topPages }) {
   );
 }
 
+function TrafficSources({ sources }) {
+  const maxVisitors = Math.max(1, ...sources.map((s) => s.visitors));
+  return (
+    <div className="rounded-2xl border p-5 sm:p-6 lg:col-span-2" style={{ background: UI.card, borderColor: UI.line }}>
+      <div className="flex items-center gap-2 mb-1">
+        <Globe size={18} color={UI.ink} />
+        <h2 className="font-display font-bold text-lg" style={{ color: UI.ink }}>Where visitors come from (30d)</h2>
+      </div>
+      <p className="font-body text-xs mb-4" style={{ color: UI.inkSoft }}>
+        Visitors to the marketing pages, and how many of them signed up. Links opened from texts and many apps don't say where they came from, so they count as direct.
+      </p>
+      {sources.length === 0 && <p className="font-body text-sm" style={{ color: UI.inkSoft }}>No marketing site traffic in the last 30 days.</p>}
+      <div className="grid gap-3">
+        {sources.map((s) => (
+          <div key={s.source}>
+            <div className="flex items-baseline justify-between gap-3 mb-1 font-body text-sm">
+              <span className="min-w-0 break-all" style={{ color: UI.ink }}>{s.source}</span>
+              <span className="flex-shrink-0" style={{ color: UI.inkSoft }}>
+                {s.visitors.toLocaleString()} visitor{s.visitors === 1 ? "" : "s"} · {s.signups.toLocaleString()} signup{s.signups === 1 ? "" : "s"}
+              </span>
+            </div>
+            <div className="rounded-full overflow-hidden" style={{ background: UI.stone, height: 10 }}>
+              <div className="h-full rounded-full" style={{ width: `${(s.visitors / maxVisitors) * 100}%`, background: UI.ink }} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function FeatureUsage({ featureUsage }) {
   const maxEvents = Math.max(1, ...featureUsage.map((f) => f.events30d));
   return (
@@ -596,6 +627,7 @@ export function AdminDashboard({ onExit }) {
             <TopPages topPages={analytics.topPages} />
             <FunnelChart funnel={analytics.funnel} />
             <FeatureUsage featureUsage={analytics.featureUsage} />
+            <TrafficSources sources={analytics.trafficSources || []} />
           </div>
         )}
 

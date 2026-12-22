@@ -214,7 +214,7 @@ const STEPS = [
 // Every answer describes what the product does today, so keep them in step
 // with it. Pricing says no more than the hero does until plans are decided.
 const FAQS = [
-  { q: "How much does PostKey cost?", a: "PostKey is free to start, and you don't need a credit card." },
+  { q: "How much does PostKey cost?", a: "PostKey is free during early access, and you don't need a credit card." },
   { q: "Do I need design experience?", a: "No. Set up your logo, colors, headshot and contact info once, then pick a layout and add your photo and details." },
   { q: "Does PostKey post to my social accounts for me?", a: "No. You download your post, or send it to your phone's share sheet, and publish it yourself. Nothing goes out until you put it there." },
   { q: "What sizes do I get?", a: "Listing posts come in square, story, portrait and landscape, so one design works across your feeds and stories." },
@@ -576,7 +576,7 @@ export function HomePage({ onGetStarted, onLogIn, onAbout, onPrivacy, onTerms })
               <PrimaryButton onClick={onGetStarted} large>Get started free</PrimaryButton>
               <TextLink href="#examples">See examples</TextLink>
             </div>
-            <p className="mt-3" style={{ color: A.muted, fontSize: "0.8125rem" }}>Free to start. No credit card required.</p>
+            <p className="mt-3" style={{ color: A.muted, fontSize: "0.8125rem" }}>Free during early access. No credit card required.</p>
           </Reveal>
         </div>
 
@@ -714,7 +714,7 @@ export function HomePage({ onGetStarted, onLogIn, onAbout, onPrivacy, onTerms })
             <TextLink onClick={onLogIn}>Log in</TextLink>
           </div>
           <div className="flex items-center justify-center gap-x-6 gap-y-1 mt-5 flex-wrap" style={{ color: A.muted, fontSize: "0.8125rem" }}>
-            <span className="inline-flex items-center gap-1.5"><Check size={14} /> Free to start</span>
+            <span className="inline-flex items-center gap-1.5"><Check size={14} /> Free during early access</span>
             <span className="inline-flex items-center gap-1.5"><Check size={14} /> No credit card required</span>
           </div>
         </Reveal>
