@@ -32,7 +32,8 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "Incorrect email or password." }, { status: 401 });
   }
   if (user.account_status && user.account_status !== "active") {
-    return json({ error: "This account has been disabled. Contact support if you think this is a mistake." }, { status: 403 });
+    const verb = user.account_status === "suspended" ? "suspended" : "disabled";
+    return json({ error: `This account has been ${verb}. Contact support if you think this is a mistake.` }, { status: 403 });
   }
 
   await db.sql`UPDATE users SET last_login_at = NOW() WHERE id = ${user.id}`;
