@@ -3,8 +3,9 @@ import { json } from "../../_lib/auth.mjs";
 import { logEvent } from "../../_lib/activity.mjs";
 import { sendErrorAlert } from "../../_lib/alerts.mjs";
 import { hasRoomForPost, isPlannableMonth, PLAN_FULL } from "../../_lib/limits.mjs";
+import { PLAN_CATEGORY_KEYS } from "../../../src/lib/postIdeas.mjs";
 
-const CATEGORIES = new Set(["community", "listing", "promo", "bts"]);
+const CATEGORIES = new Set(PLAN_CATEGORY_KEYS);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // Materializes each active recurring topic into a suggested post for the

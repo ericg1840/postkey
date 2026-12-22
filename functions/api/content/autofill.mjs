@@ -1,22 +1,11 @@
 import { requireUser } from "../../_lib/session.mjs";
 import { json } from "../../_lib/auth.mjs";
 import { hasRoomForPost, PLAN_FULL } from "../../_lib/limits.mjs";
+import { isLibraryIdea, shuffledIdeas } from "../../../src/lib/postIdeas.mjs";
 
-// Generic prompts, used once there's nothing of the agent's own to suggest
-// (see planSuggestions). These are suggestions, not real posts, and stay in
-// status:'suggested' until the agent explicitly confirms one.
-const SUGGESTION_POOL = [
-  { title: "Local favorite: a spot worth recommending", category: "community" },
-  { title: "Quick market update for your area", category: "listing" },
-  { title: "Behind the scenes: a day in the life", category: "bts" },
-  { title: "Client shoutout or recent success story", category: "community" },
-  { title: "Seasonal promo — remind people you're open for business", category: "promo" },
-];
-
-// Spread suggestions out (every 3rd open day) instead of filling every
-// single gap, and cap them so autofill reads as a nudge, not a takeover.
-const MAX_SUGGESTIONS = 4;
-const SPREAD = 3;
+// Suggestions per week of open days. Three a week, with the agent's own posts
+// on top, lands in the 3-5 a week the Planner's tips recommend.
+const PER_WEEK = 3;
 // Enough listing follow-ups to be useful without crowding out ideas and
 // variety.
 const MAX_FOLLOW_UPS = 2;
@@ -31,14 +20,17 @@ export function listingSubject(title) {
 // database. In order of preference, since the agent's own material beats a
 // generic prompt:
 //   1. Saved ideas with a target date on an open day this month go on that day.
-//   2. The remaining picks (every SPREAD-th open day) take, in turn: saved
-//      ideas without a date (oldest first), a follow-up on a recent listing,
-//      then the generic pool — skipping any title already on the month.
+//   2. The remaining picks, spread evenly over the open days, take in turn:
+//      saved ideas without a date (oldest first), a follow-up on a recent
+//      listing, then random prompts from the idea library, mixed across its
+//      categories — skipping any title already on the month.
 //
 // `ideas` are unconverted ideas ({ id, title, category, targetDate }),
 // `recentListings` are titles of recently planned listing posts (newest
-// first), `existing` is the month's posts ({ date, title }).
-export function planSuggestions({ month, today, existing, ideas = [], recentListings = [] }) {
+// first), `existing` is the month's posts ({ date, title }), and
+// `recentTitles` are titles from the surrounding months, so a library prompt
+// isn't repeated month to month while there are unused ones left.
+export function planSuggestions({ month, today, existing, ideas = [], recentListings = [], recentTitles = [], random = Math.random }) {
   const [year, mo] = month.split("-").map(Number);
   const daysInMonth = new Date(year, mo, 0).getDate();
   const takenDates = new Set(existing.map((p) => p.date));
@@ -50,6 +42,8 @@ export function planSuggestions({ month, today, existing, ideas = [], recentList
     if (dateKey >= today && !takenDates.has(dateKey)) openDays.push(dateKey);
   }
 
+  const target = Math.ceil((openDays.length * PER_WEEK) / 7);
+
   const out = [];
   const add = (s) => {
     out.push(s);
@@ -59,7 +53,7 @@ export function planSuggestions({ month, today, existing, ideas = [], recentList
 
   const usedIdeas = new Set();
   for (const idea of ideas) {
-    if (out.length >= MAX_SUGGESTIONS) break;
+    if (out.length >= target) break;
     if (!idea.targetDate || !openDays.includes(idea.targetDate) || takenDates.has(idea.targetDate)) continue;
     usedIdeas.add(idea.id);
     add({ date: idea.targetDate, title: idea.title, category: idea.category, source: "idea", ideaId: idea.id });
@@ -73,6 +67,8 @@ export function planSuggestions({ month, today, existing, ideas = [], recentList
   }
   const subjects = new Set();
   for (const title of recentListings) {
+    // "Just listed" as picked from the library names no property to follow up on.
+    if (isLibraryIdea(title)) continue;
     const subject = listingSubject(title);
     if (!subject || subjects.has(subject.toLowerCase()) || subjects.size >= MAX_FOLLOW_UPS) continue;
     subjects.add(subject.toLowerCase());
@@ -80,14 +76,15 @@ export function planSuggestions({ month, today, existing, ideas = [], recentList
     if ([...takenTitles].some((t) => t.includes(subject.toLowerCase()) && t.startsWith("follow-up"))) continue;
     queue.push({ title: `Follow-up: ${subject} — open house, price or status update`, category: "listing", source: "autofill" });
   }
-  queue.push(...SUGGESTION_POOL.map((s) => ({ ...s, source: "autofill" })));
+  queue.push(...shuffledIdeas({ recentTitles, random }).map((s) => ({ ...s, source: "autofill" })));
 
   const remaining = openDays.filter((d) => !takenDates.has(d));
-  for (let i = 0; i < remaining.length && out.length < MAX_SUGGESTIONS; i += SPREAD) {
+  const count = Math.min(target - out.length, remaining.length);
+  for (let i = 0; i < count; i++) {
     let next;
     while ((next = queue.shift()) && takenTitles.has(next.title.toLowerCase()));
     if (!next) break;
-    add({ date: remaining[i], ...next, ideaId: next.ideaId ?? null });
+    add({ date: remaining[Math.floor((i * remaining.length) / count)], ...next, ideaId: next.ideaId ?? null });
   }
 
   return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
@@ -124,7 +121,13 @@ export async function onRequestPost({ request, env }) {
   // follow-up (open house, price change, under contract, sold).
   const since = toUtcDateKey(new Date(Date.parse(`${today}T00:00:00Z`) - 60 * 86_400_000));
 
-  const [existing, ideaRows, listingRows] = await Promise.all([
+  // About two months either side of the month being filled.
+  const monthStart = Date.parse(`${month}-01T00:00:00Z`);
+  if (!Number.isFinite(monthStart)) return json({ error: "Invalid month." }, { status: 400 });
+  const nearbyFrom = toUtcDateKey(new Date(monthStart - 62 * 86_400_000));
+  const nearbyTo = toUtcDateKey(new Date(monthStart + 93 * 86_400_000));
+
+  const [existing, ideaRows, listingRows, nearbyRows] = await Promise.all([
     db.sql`SELECT date, title FROM content_posts WHERE user_id = ${userId} AND date LIKE ${month + "-%"}`,
     db.sql`
       SELECT id, title, category, target_date FROM content_ideas
@@ -137,6 +140,10 @@ export async function onRequestPost({ request, env }) {
          AND source <> 'autofill' AND date >= ${since} AND date <= ${today}
        ORDER BY date DESC, id DESC LIMIT 10
     `,
+    db.sql`
+      SELECT DISTINCT title FROM content_posts
+       WHERE user_id = ${userId} AND date >= ${nearbyFrom} AND date <= ${nearbyTo}
+    `,
   ]);
 
   const picks = planSuggestions({
@@ -145,6 +152,7 @@ export async function onRequestPost({ request, env }) {
     existing,
     ideas: ideaRows.map((r) => ({ id: r.id, title: r.title, category: r.category, targetDate: r.target_date })),
     recentListings: listingRows.map((r) => r.title),
+    recentTitles: nearbyRows.map((r) => r.title),
   });
   if (picks.length === 0) return json({ posts: [] });
   if (!(await hasRoomForPost(db, userId, picks.length))) return json({ error: PLAN_FULL }, { status: 409 });
