@@ -112,6 +112,8 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
   const [focusMonth, setFocusMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [autofillNote, setAutofillNote] = useState("");
+  const [clearArmed, setClearArmed] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [autofillLoading, setAutofillLoading] = useState(false);
   const [posts, setPosts] = useState([]);
   const [ideas, setIdeas] = useState([]);
@@ -142,6 +144,7 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
     setSelectedDay(null);
     setShowEarlier(false);
     setAutofillNote("");
+    setClearArmed(false);
   }
 
   // Holidays are computed, not fetched — they're deterministic, so there's
@@ -212,7 +215,11 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
   const confirmedPosts = useMemo(() => posts.filter((p) => p.status === "confirmed"), [posts]);
   const confirmedCount = confirmedPosts.length;
   const postedCount = confirmedPosts.filter((p) => p.posted).length;
-  const suggestedCount = posts.length - confirmedCount;
+  const suggestedPosts = posts.filter((p) => p.status === "suggested");
+  const suggestedCount = suggestedPosts.length;
+  // Recurring topics are generated once per month, so clearing one would lose
+  // it for good. Those are only dismissed one at a time.
+  const clearablePosts = suggestedPosts.filter((p) => p.source !== "recurring");
 
   const daysInMonth = new Date(focusMonth.getFullYear(), focusMonth.getMonth() + 1, 0).getDate();
   const monthDayKeys = Array.from({ length: daysInMonth }, (_, i) => `${monthKey}-${pad2(i + 1)}`);
@@ -229,8 +236,41 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
   }, [confirmedPosts]);
   const topCategory = breakdown[0]?.category;
 
+  async function runBulk(method, targets, note, failMessage) {
+    setBulkBusy(true);
+    setClearArmed(false);
+    try {
+      await api(`/api/content/posts?ids=${targets.map((p) => p.id).join(",")}`, { method, ...(method === "PATCH" ? { body: "{}" } : {}) });
+      setAutofillNote(note);
+      // Clearing puts any saved ideas back on their list.
+      await Promise.all([loadPosts(), loadIdeas()]);
+    } catch (err) {
+      setError(err.message || failMessage);
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  function confirmAllSuggested() {
+    const n = suggestedPosts.length;
+    return runBulk("PATCH", suggestedPosts, `${n} post${n === 1 ? "" : "s"} added to your plan.`, "Couldn't confirm those suggestions.");
+  }
+
+  function clearAllSuggested() {
+    if (!clearArmed) { setClearArmed(true); return; }
+    const n = clearablePosts.length;
+    const kept = suggestedCount - n;
+    return runBulk(
+      "DELETE",
+      clearablePosts,
+      `Cleared ${n} suggestion${n === 1 ? "" : "s"}.${kept ? " Your recurring topics were kept." : ""}`,
+      "Couldn't clear those suggestions.",
+    );
+  }
+
   async function runAutofill() {
     setAutofillNote("");
+    setClearArmed(false);
     setAutofillLoading(true);
     try {
       // Send our own local date: the server runs in UTC, and picking open
@@ -674,6 +714,29 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
             <button onClick={() => setAutofillNote("")} className="press-fx flex items-center justify-center flex-shrink-0" style={{ color: UI.inkSoft, width: 44, height: 44, margin: "-12px -12px -12px 0" }} aria-label="Dismiss">
               <X size={13} />
             </button>
+          </div>
+        )}
+
+        {!loading && suggestedCount > 0 && (
+          <div className="flex items-center gap-2 mb-4 flex-wrap">
+            <span className="font-body text-xs font-semibold flex-1 whitespace-nowrap" style={{ color: UI.inkSoft }}>
+              {suggestedCount} suggestion{suggestedCount === 1 ? "" : "s"}
+            </span>
+            <button type="button" onClick={confirmAllSuggested} disabled={bulkBusy} className="press-fx inline-flex items-center gap-1 font-body text-xs font-bold rounded-md px-3 disabled:opacity-50" style={{ minHeight: 44, background: ACCENT, color: WHITE }}>
+              <Check size={13} /> Confirm all
+            </button>
+            {clearablePosts.length > 0 && (
+              <button
+                type="button"
+                onClick={clearAllSuggested}
+                onBlur={() => setClearArmed(false)}
+                disabled={bulkBusy}
+                className="press-fx font-body text-xs font-bold rounded-md px-3 disabled:opacity-50"
+                style={{ minHeight: 44, border: `1px solid ${clearArmed ? "#C0392B" : UI.line}`, color: clearArmed ? "#C0392B" : UI.ink, background: UI.card }}
+              >
+                {clearArmed ? `Tap again to clear ${clearablePosts.length}` : "Clear all"}
+              </button>
+            )}
           </div>
         )}
 
