@@ -147,6 +147,40 @@ export function HelpPage({ onSwitchTool, onGoHome }) {
           </FaqItem>
         </Section>
 
+        <Section title="Install PostKey">
+          <FaqItem question="How do I add PostKey to my iPhone or iPad?">
+            <Ol>
+              <li>Open <strong>postkeyapp.io</strong> in Safari.</li>
+              <li>Tap the <strong>Share</strong> button. On some iPhones it's inside the <strong>•••</strong> menu.</li>
+              <li>Choose <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
+            </Ol>
+          </FaqItem>
+
+          <FaqItem question="How do I add PostKey to my Android phone?">
+            <Ol>
+              <li>Open <strong>postkeyapp.io</strong> in Chrome.</li>
+              <li>Tap the <strong>⋮</strong> menu.</li>
+              <li>Choose <strong>Add to Home screen</strong> or <strong>Install app</strong>.</li>
+            </Ol>
+          </FaqItem>
+
+          <FaqItem question="How do I install PostKey on a Mac?">
+            <Ol>
+              <li>Open <strong>postkeyapp.io</strong> in Safari (macOS Sonoma or later).</li>
+              <li>In the menu bar, choose <strong>File → Add to Dock</strong>.</li>
+              <li>Open PostKey from your Dock and sign in.</li>
+            </Ol>
+          </FaqItem>
+
+          <FaqItem question="How do I install PostKey on a Windows computer?">
+            <Ol>
+              <li>Open <strong>postkeyapp.io</strong> in Chrome or Edge.</li>
+              <li>In Chrome, open the <strong>⋮</strong> menu, then <strong>Cast, save, and share → Install page as app</strong>.</li>
+              <li>In Edge, open the <strong>…</strong> menu, then <strong>Apps → Install this site as an app</strong>.</li>
+            </Ol>
+          </FaqItem>
+        </Section>
+
         <Section title="Account">
           <FaqItem question="How do I change my password?">
             <p>Go to <strong>Profile → Account</strong> and fill in your current and new password, then click <strong>Update password</strong>.</p>
