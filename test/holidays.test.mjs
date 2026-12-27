@@ -1,7 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
-import { holidaysForYear, holidaysByDate, upcomingHolidays } from "../src/lib/holidays.mjs";
+import { firstHoliday, holidaysForYear, holidaysByDate, upcomingHolidays } from "../src/lib/holidays.mjs";
 
 const on = (year, name) => holidaysForYear(year).find((h) => h.name === name)?.date;
 
@@ -76,7 +76,7 @@ describe("holidaysForYear", () => {
 describe("upcomingHolidays", () => {
   test("returns the next ones on or after the given day", () => {
     const next = upcomingHolidays("2026-11-01", 3);
-    assert.deepEqual(next.map((h) => h.name), ["Veterans Day", "Thanksgiving", "Christmas"]);
+    assert.deepEqual(next.map((h) => h.name), ["Diwali", "Veterans Day", "Thanksgiving"]);
   });
 
   test("includes a holiday falling on the given day itself", () => {
@@ -86,7 +86,7 @@ describe("upcomingHolidays", () => {
   // From late December the next holidays are in January, so this has to cross
   // the year boundary rather than returning nothing.
   test("rolls into the following year", () => {
-    const next = upcomingHolidays("2026-12-26", 2);
+    const next = upcomingHolidays("2026-12-27", 2);
     assert.deepEqual(next.map((h) => h.date), ["2026-12-31", "2027-01-01"]);
   });
 
@@ -96,7 +96,36 @@ describe("upcomingHolidays", () => {
   });
 });
 
+describe("holidays on lunar calendars", () => {
+  test("land on their published dates", () => {
+    assert.equal(on(2026, "Lunar New Year"), "2026-02-17");
+    // New moon within minutes of midnight in Beijing: software calendars slip a day.
+    assert.equal(on(2027, "Lunar New Year"), "2027-02-06");
+    assert.equal(on(2030, "Lunar New Year"), "2030-02-03");
+    assert.equal(on(2026, "Passover"), "2026-04-02");
+    assert.equal(on(2026, "Rosh Hashanah"), "2026-09-12");
+    assert.equal(on(2026, "Diwali"), "2026-11-08");
+    assert.equal(on(2026, "Hanukkah"), "2026-12-05");
+    assert.equal(on(2027, "Hanukkah"), "2027-12-25");
+  });
+
+  test("every one is listed for every year through 2035", () => {
+    const names = ["Lunar New Year", "Ramadan", "Eid al-Fitr", "Passover", "Rosh Hashanah", "Diwali", "Hanukkah"];
+    for (let year = 2026; year <= 2035; year++) for (const name of names) assert.ok(on(year, name), `${name} ${year}`);
+  });
+
+  test("Ramadan can start twice in one year", () => {
+    assert.equal(holidaysForYear(2030).filter((h) => h.name === "Ramadan").length, 2);
+  });
+});
+
 describe("holidaysByDate", () => {
+  test("names every holiday that shares a day", () => {
+    const label = holidaysByDate(2026).get("2026-10-12");
+    assert.equal(label, "Columbus Day & Indigenous Peoples' Day");
+    assert.equal(firstHoliday(label), "Columbus Day");
+  });
+
   test("looks a holiday up by its date key", () => {
     const map = holidaysByDate(2026);
     assert.equal(map.get("2026-11-26"), "Thanksgiving");

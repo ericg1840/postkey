@@ -313,6 +313,7 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
       officePhone: brandKit?.officePhone ?? "",
       website: brandKit?.website ?? "",
       licenseNumber: brandKit?.licenseNumber ?? "",
+      showLicenseOnPosts: !!brandKit?.showLicenseOnPosts,
       accentColor: brandKit?.accentColor || DEFAULTS.accentColor,
       scriptFont: brandKit?.scriptFont || DEFAULTS.scriptFont,
       badgeText: DEFAULTS.badgeText.replace("{agent}", firstNameOf(agentName)),

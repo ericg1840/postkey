@@ -754,9 +754,11 @@ export function BrandSection({ brandKit, saveBrandKit }) {
     officePhone: brandKit?.officePhone || "",
     website: brandKit?.website || "",
     licenseNumber: brandKit?.licenseNumber || "",
+    showLicenseOnPosts: !!brandKit?.showLicenseOnPosts,
     accentColor: brandKit?.accentColor || "#1B2430",
     scriptFont: brandKit?.scriptFont || SCRIPT_FONTS[0].name,
   }));
+  const hasLicense = !!data.licenseNumber.trim();
   const [status, setStatus] = useState("idle");
   const update = (key) => (e) => { setData((d) => ({ ...d, [key]: e.target.value })); setStatus("idle"); };
 
@@ -796,7 +798,22 @@ export function BrandSection({ brandKit, saveBrandKit }) {
         <Field label="BROKERAGE" value={data.brokerageName} onChange={update("brokerageName")} placeholder="Your Brokerage" />
         <Field label="OFFICE CITY" value={data.brokerageCity} onChange={update("brokerageCity")} placeholder="Your City" />
         <Field label="OFFICE PHONE" value={data.officePhone} onChange={update("officePhone")} placeholder="(555) 867-5309" />
-        <Field label="LICENSE NUMBER" value={data.licenseNumber} onChange={update("licenseNumber")} placeholder="For required disclosures" />
+        <div>
+          <Field label="LICENSE NUMBER" value={data.licenseNumber} onChange={update("licenseNumber")} placeholder="Optional" />
+          <label className="flex items-center gap-2.5 mt-1" style={{ minHeight: 44, cursor: hasLicense ? "pointer" : "default", opacity: hasLicense ? 1 : 0.55 }}>
+            <input
+              type="checkbox"
+              checked={hasLicense && data.showLicenseOnPosts}
+              disabled={!hasLicense}
+              onChange={(e) => { const on = e.target.checked; setData((d) => ({ ...d, showLicenseOnPosts: on })); setStatus("idle"); }}
+              className="flex-shrink-0"
+              style={{ width: 18, height: 18, accentColor: ACCENT }}
+              aria-describedby="license-help"
+            />
+            <span className="font-body text-sm" style={{ color: UI.ink }}>Show it on my posts</span>
+          </label>
+          <p id="license-help" className="font-body text-xs" style={{ color: UI.inkSoft }}>Some states require it in ads. Ask your broker if you're not sure.</p>
+        </div>
 
         <div className="md:col-span-2">
           <span className="font-mono text-xs block mb-2" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>BRAND COLOR</span>

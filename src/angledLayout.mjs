@@ -4,6 +4,7 @@
 import { BLACK, UI, WHITE, drawContactBand, drawCover, drawHeadshotCircle, isLightColor, mixWithWhite } from "./shared.jsx";
 import { fitBlock, drawBlock } from "./listingSlides.mjs";
 import { cornerPanelText } from "./lib/angled.mjs";
+import { licenseText } from "./lib/license.mjs";
 import { statsLine } from "./lib/openHouse.mjs";
 import { contrastRatio, readableAccent } from "./lib/bioTheme.mjs";
 
@@ -149,9 +150,11 @@ function drawAgentRow(ctx, { w, top, bottom, m, u, r, slope, form, photo2, heads
   }
   const maxW = (photo2.img ? w - m * 0.6 : w * 0.965 - slope * rowH) - textX;
   const big = photo2.img ? 1 : 1.25;
+  const license = licenseText(form);
   stack(ctx, [
     { fit: form.agentName ? fitBlock(ctx, form.agentName, { font: MONT(800), size: u * 0.032 * big, maxW }) : null, color: INK },
     { fit: form.agentPhone ? fitBlock(ctx, form.agentPhone, { font: MONT(700), size: u * 0.032 * big, maxW, maxLines: 1 }) : null, color: INK },
+    { fit: license ? fitBlock(ctx, license, { font: SANS(600), size: u * 0.022 * big, maxW, maxLines: 1 }) : null, color: UI.inkSoft },
   ], textX, top, bottom, "left", u * 0.008);
 }
 

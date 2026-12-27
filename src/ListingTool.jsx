@@ -14,6 +14,7 @@ import {
   canvasToPngBlob, canvasThumbDataUrl, downloadBlob, canvasBlockedMessage, THUMB_ASPECTS,
   makeFieldUpdater, RotatingTip, drawHeadshotCircle, headshotFrameFromKit,
 } from "./shared.jsx";
+import { licenseText } from "./lib/license.mjs";
 import { LISTING_TIPS } from "./lib/tips.mjs";
 import { useAuth, api } from "./auth/AuthContext.jsx";
 import { parsePlannedListing, exampleFieldsInUse } from "./lib/listingPost.mjs";
@@ -399,6 +400,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
       officePhone: brandKit?.officePhone ?? "",
       website: brandKit?.website ?? "",
       licenseNumber: brandKit?.licenseNumber ?? "",
+      showLicenseOnPosts: !!brandKit?.showLicenseOnPosts,
       accentColor: brandKit?.accentColor || DEFAULTS.accentColor,
       scriptFont: brandKit?.scriptFont || DEFAULTS.scriptFont,
       badgeText: DEFAULTS.badgeText.replace("{agent}", firstNameOf(agentName)),
@@ -975,7 +977,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
       drawRight(brokerLine, bandY + contactH * 0.75);
     }
 
-    const officeLine = [form.officePhone && `Office  ${form.officePhone}`, form.website].filter(Boolean).join("   ·   ");
+    const officeLine = [licenseText(form), form.officePhone && `Office  ${form.officePhone}`, form.website].filter(Boolean).join("   ·   ");
     if (officeLine) {
       ctx.font = `500 ${contactH * 0.08}px "Montserrat", sans-serif`;
       shrinkToFit(officeLine, rightMaxW);

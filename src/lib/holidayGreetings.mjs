@@ -1,7 +1,8 @@
 // The Holiday Greeting post's picker: what each holiday says and which shapes
-// decorate it. The planner's own holidays (holidays.mjs) are all here under
-// the same names, so "Create this post" on one opens it already chosen; the
-// rest are only offered in the picker, listed roughly in calendar order.
+// decorate it, listed roughly in calendar order. The planner's holidays
+// (holidays.mjs) are all here under the same names, so "Create this post" on
+// one opens it already chosen. Only "Happy Holidays", which has no date of
+// its own, isn't on the planner.
 //
 // The first greeting is the one filled in. Days of remembrance don't get a
 // "Happy": those thank or honor instead.

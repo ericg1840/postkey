@@ -58,6 +58,7 @@ CREATE TABLE brand_kits (
   office_phone TEXT NOT NULL DEFAULT '',
   website TEXT NOT NULL DEFAULT '',
   license_number TEXT NOT NULL DEFAULT '',
+  show_license_on_posts BOOLEAN NOT NULL DEFAULT false,
   accent_color TEXT NOT NULL DEFAULT '#E0298C',
   script_font TEXT NOT NULL DEFAULT 'Dancing Script',
   onboarded BOOLEAN NOT NULL DEFAULT false,
