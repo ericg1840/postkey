@@ -5,7 +5,7 @@ import { FAIR_HOUSING_RULES } from "../src/lib/fairHousing.mjs";
 import { LOCAL_STYLE_LABELS, postTitle } from "../src/lib/localPost.mjs";
 import { starterFor } from "../src/lib/localTemplates.mjs";
 import { readFileSync } from "node:fs";
-import { HOLIDAY_BACKGROUNDS, HOLIDAY_GREETINGS, OTHER_HOLIDAY, holidayFields, holidayPostFor, nextHolidayFields, withHoliday } from "../src/lib/holidayGreetings.mjs";
+import { HOLIDAY_BACKGROUNDS, HOLIDAY_GREETINGS, OTHER_HOLIDAY, holidayFields, holidayPostFor, nextHolidayFields, plannedHolidayPost, withHoliday } from "../src/lib/holidayGreetings.mjs";
 
 describe("holiday greetings", () => {
   test("every planner holiday opens as its own greeting", () => {
@@ -69,4 +69,11 @@ describe("withHoliday", () => {
     assert.equal(next.holidayGreeting, "Happy Hanukkah");
     assert.equal(next.holidayMessage, "See you at the toy drive!");
   });
+});
+
+test("a Holiday-category post opens by its title, then its day, then its own words", () => {
+  assert.equal(plannedHolidayPost("Christmas", "2026-12-31").holiday, "Christmas");
+  assert.equal(plannedHolidayPost("Ringing in 2027", "2026-12-31").holiday, "New Year's Eve");
+  const own = plannedHolidayPost("Happy Pi Day", "2027-03-14");
+  assert.deepEqual([own.style, own.holiday, own.holidayGreeting], ["holiday", OTHER_HOLIDAY, "Happy Pi Day"]);
 });

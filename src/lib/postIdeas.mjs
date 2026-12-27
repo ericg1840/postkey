@@ -3,7 +3,7 @@
 // (src/ContentCalendar.jsx), so both always offer the same list.
 
 // Every category a planner post, saved idea or recurring topic can have.
-export const PLAN_CATEGORY_KEYS = ["listing", "buyer", "seller", "community", "promo", "bts"];
+export const PLAN_CATEGORY_KEYS = ["listing", "buyer", "seller", "community", "holiday", "promo", "bts"];
 
 // `category` is the planner category an idea from that group is filed under.
 export const IDEA_GROUPS = [

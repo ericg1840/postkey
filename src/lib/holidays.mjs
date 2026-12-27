@@ -90,6 +90,11 @@ export function holidaysByDate(year) {
   return map;
 }
 
+// The holiday on one date, if there is one.
+export function holidayOn(dateKey) {
+  return holidaysByDate(Number(String(dateKey || "").slice(0, 4))).get(dateKey) || null;
+}
+
 // The next `count` holidays on or after `fromDateKey` — what the planner
 // shows so an agent can see what's coming and plan around it.
 export function upcomingHolidays(fromDateKey, count = 4) {

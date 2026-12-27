@@ -1,6 +1,37 @@
 // Pure helpers for the Planner (src/ContentCalendar.jsx), kept out of the
 // component so they can be tested without a DOM.
 
+import { holidayOn } from "./holidays.mjs";
+
+// A new post planned on a holiday starts as that holiday's post, unless the
+// day already has one.
+export function newPostFor(date, posts) {
+  const holiday = holidayOn(date);
+  const covered = posts.some((p) => p.date === date && (p.category === "holiday" || p.title === holiday));
+  return holiday && !covered
+    ? { date, title: holiday, category: "holiday" }
+    : { date, title: "", category: "listing" };
+}
+
+// Changing a new post's category or date keeps a title the Planner filled in
+// matched to the holiday. A title the agent typed, or a saved post's, is left
+// alone.
+export function withCategory(post, category) {
+  const holiday = holidayOn(post.date);
+  let { title } = post;
+  if (!post.id && holiday) {
+    if (category === "holiday" && !title.trim()) title = holiday;
+    else if (category !== "holiday" && title === holiday) title = "";
+  }
+  return { ...post, title, category };
+}
+
+export function withDate(post, date) {
+  const next = holidayOn(date);
+  const filledIn = !post.id && post.category === "holiday" && (!post.title.trim() || post.title === holidayOn(post.date));
+  return { ...post, date, title: filledIn && next ? next : post.title };
+}
+
 // The agenda lists every day of the month, and in a thinly planned month
 // that's a wall of identical "No post planned" rows the agent has to scroll
 // past to find anything. Runs of two or more empty days collapse into a
