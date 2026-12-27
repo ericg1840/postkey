@@ -39,6 +39,20 @@ export const HOLIDAY_GREETINGS = [
   { name: "Happy Holidays", motif: "snow", greetings: ["Happy Holidays", "Season's Greetings", "Warmest Wishes"], message: "Wishing you a warm and happy season from my home to yours.", aliases: ["Holidays"] },
 ];
 
+// Backgrounds to choose from, each painted in the agent's accent color by
+// localLayouts.mjs. The agent's own photo is one more once they've added it.
+export const HOLIDAY_BACKGROUNDS = [
+  { key: "gradient", label: "Classic" },
+  { key: "soft", label: "Soft Tint" },
+  { key: "night", label: "Night Glow" },
+  { key: "lights", label: "Lights" },
+  { key: "burst", label: "Sunburst" },
+  { key: "framed", label: "Framed" },
+  { key: "stripes", label: "Stripes" },
+  { key: "plaid", label: "Plaid" },
+];
+export const HOLIDAY_PHOTO = "photo";
+
 // The picker's last choice: the agent writes the greeting themselves.
 export const OTHER_HOLIDAY = "Other";
 const OTHER = { name: OTHER_HOLIDAY, motif: "confetti", greetings: ["Your Greeting Here"], message: "Add a short message for your clients and neighbors." };

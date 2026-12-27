@@ -4,7 +4,8 @@ import { holidaysForYear } from "../src/lib/holidays.mjs";
 import { FAIR_HOUSING_RULES } from "../src/lib/fairHousing.mjs";
 import { LOCAL_STYLE_LABELS, postTitle } from "../src/lib/localPost.mjs";
 import { starterFor } from "../src/lib/localTemplates.mjs";
-import { HOLIDAY_GREETINGS, OTHER_HOLIDAY, holidayFields, holidayPostFor, nextHolidayFields, withHoliday } from "../src/lib/holidayGreetings.mjs";
+import { readFileSync } from "node:fs";
+import { HOLIDAY_BACKGROUNDS, HOLIDAY_GREETINGS, OTHER_HOLIDAY, holidayFields, holidayPostFor, nextHolidayFields, withHoliday } from "../src/lib/holidayGreetings.mjs";
 
 describe("holiday greetings", () => {
   test("every planner holiday opens as its own greeting", () => {
@@ -48,6 +49,12 @@ describe("holiday greetings", () => {
     assert.equal(nextHolidayFields("2026-12-20").holiday, "Christmas");
     assert.equal(nextHolidayFields("2027-01-02").holiday, "Martin Luther King Jr. Day");
   });
+});
+
+test("every background offered has something to paint it", () => {
+  const layouts = readFileSync(new URL("../src/localLayouts.mjs", import.meta.url), "utf8");
+  const painters = layouts.slice(layouts.indexOf("const HOLIDAY_PAINT = {"));
+  for (const { key } of HOLIDAY_BACKGROUNDS) assert.match(painters, new RegExp(`^  ${key}: \\{$`, "m"));
 });
 
 describe("withHoliday", () => {

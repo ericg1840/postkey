@@ -16,7 +16,7 @@ import { LOCAL_STYLE_LABELS, ellipsizeLines, postTitle, postFileBase, clientType
 import { IDEA_GROUPS } from "./lib/postIdeas.mjs";
 import { LOCAL_STARTERS, STYLE_EXAMPLES, isExampleText, starterFor, withStyleExample } from "./lib/localTemplates.mjs";
 import { toDateKey } from "./lib/holidays.mjs";
-import { HOLIDAY_GREETINGS, OTHER_HOLIDAY, holidayGreeting, holidayPostFor, nextHolidayFields, withHoliday } from "./lib/holidayGreetings.mjs";
+import { HOLIDAY_BACKGROUNDS, HOLIDAY_GREETINGS, HOLIDAY_PHOTO, OTHER_HOLIDAY, holidayGreeting, holidayPostFor, nextHolidayFields, withHoliday } from "./lib/holidayGreetings.mjs";
 import { drawSteps, drawMyth, drawQA, drawSchedule, drawHoliday } from "./localLayouts.mjs";
 
 function drawStarPath(ctx, cx, cy, r) {
@@ -240,6 +240,7 @@ const DEFAULTS = {
   pollHeadline: "Which Kitchen Style Do You Love?",
   optionA: "Open Concept",
   optionB: "Defined Rooms",
+  holidayBg: HOLIDAY_BACKGROUNDS[0].key,
   ...LOCAL_STARTERS["Understanding closing costs"].fields,
   mythLabel: STYLE_EXAMPLES.myth.mythLabel,
   mythText: STYLE_EXAMPLES.myth.mythText,
@@ -327,6 +328,16 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
   const houseDefault = useDefaultImage(DEFAULT_HOUSE_URL);
 
   const update = makeFieldUpdater(setForm);
+
+  // Adding a photo puts it behind the holiday greeting; the other backgrounds
+  // stay one tap away. Removing it goes back to the classic background.
+  const hasPhoto = !!photo.img;
+  useEffect(() => {
+    setForm((f) => {
+      if (hasPhoto) return { ...f, holidayBg: HOLIDAY_PHOTO };
+      return f.holidayBg === HOLIDAY_PHOTO ? { ...f, holidayBg: DEFAULTS.holidayBg } : f;
+    });
+  }, [hasPhoto]);
 
   useEffect(() => { clearPostHandoff(); clearDraftHandoff(); }, []);
 
@@ -812,18 +823,18 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
   };
 
   // The layouts in localLayouts.mjs, given the area above the contact band.
+  const drawPhotoOn = (ctx) => (x, y, pw, ph) => {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, pw, ph);
+    ctx.clip();
+    if (photo.img) drawCover(ctx, photo.img, x, y, pw, ph, photo.focus.x, photo.focus.y, photo.zoom);
+    else drawEmptyPhotoBackdrop(ctx, pw, ph);
+    ctx.restore();
+  };
   const drawListLayout = (draw, ctx, w, h, values = form) => {
     const contactH = Math.min(w, h) * 0.145;
-    const drawPhoto = (x, y, pw, ph) => {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x, y, pw, ph);
-      ctx.clip();
-      if (photo.img) drawCover(ctx, photo.img, x, y, pw, ph, photo.focus.x, photo.focus.y, photo.zoom);
-      else drawEmptyPhotoBackdrop(ctx, pw, ph);
-      ctx.restore();
-    };
-    draw(ctx, { w, h: h - contactH, form: values, drawPhoto, hasPhoto: !!photo.img });
+    draw(ctx, { w, h: h - contactH, form: values, drawPhoto: drawPhotoOn(ctx), hasPhoto });
     drawContactBand(ctx, w, h - contactH, contactH, form, headshot, logo);
   };
 
@@ -1049,6 +1060,15 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
     ctx.fillRect(0, 0, w, h);
   };
   const styleThumbRefs = useRef({});
+  // The holiday post in each background, for its picker. Drawn small, since
+  // the layout scales, and without the contact band.
+  const bgThumbRefs = useRef({});
+  const drawBgThumb = (canvas, key) => {
+    canvas.width = 288; canvas.height = 288;
+    const ctx = canvas.getContext("2d");
+    drawHoliday(ctx, { w: 288, h: 288, form: { ...form, holidayBg: key }, drawPhoto: drawPhotoOn(ctx), hasPhoto });
+  };
+  const holidayBackgrounds = hasPhoto ? [{ key: HOLIDAY_PHOTO, label: "Your Photo" }, ...HOLIDAY_BACKGROUNDS] : HOLIDAY_BACKGROUNDS;
   // Small live previews of the other sizes in the social set.
   const setThumbRefs = useRef({});
 
@@ -1071,6 +1091,9 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
     const timer = setTimeout(() => {
       Object.keys(STYLES).forEach((key) => {
         if (visible(styleThumbRefs.current[key])) drawStyleThumb(styleThumbRefs.current[key], key);
+      });
+      Object.entries(bgThumbRefs.current).forEach(([key, el]) => {
+        if (visible(el)) drawBgThumb(el, key);
       });
       THUMB_ASPECTS.forEach((key) => {
         if (visible(setThumbRefs.current[key])) drawToCanvas(setThumbRefs.current[key], key);
@@ -1410,6 +1433,30 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
                         <option value={OTHER_HOLIDAY}>Other (write your own)</option>
                       </select>
                     </label>
+                    {/* min-w-0: a grid item otherwise grows to fit the whole
+                        row instead of letting it scroll. */}
+                    <div className="min-w-0">
+                      <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>BACKGROUND</span>
+                      <div className="flex gap-2.5 overflow-x-auto snap-x pb-2" role="group" aria-label="Background">
+                        {holidayBackgrounds.map(({ key, label }) => {
+                          const on = form.holidayBg === key;
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              onClick={() => setForm((f) => ({ ...f, holidayBg: key }))}
+                              aria-pressed={on}
+                              className="snap-start flex-shrink-0 rounded-xl overflow-hidden font-body text-xs font-semibold"
+                              style={{ width: 112, border: `2.5px solid ${on ? ACCENT : UI.line}`, background: UI.card, color: on ? ACCENT : UI.ink }}
+                            >
+                              <canvas ref={(el) => { bgThumbRefs.current[key] = el; }} aria-hidden="true" style={{ display: "block", width: "100%", aspectRatio: "1 / 1", background: UI.stone }} />
+                              <span className="flex items-center justify-center gap-1 py-2">{on && <Check size={12} strokeWidth={3} />}{label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <span className="font-body text-xs block mt-1" style={{ color: UI.inkSoft }}>Swipe for more. These use your accent color, which you can change under Customize More.</span>
+                    </div>
                     <label className="block">
                       <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>GREETING</span>
                       <input className="input" maxLength={40} value={form.holidayGreeting} onChange={update("holidayGreeting")} placeholder="Happy Holidays" />

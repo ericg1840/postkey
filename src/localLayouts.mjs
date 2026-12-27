@@ -3,7 +3,7 @@
 // box { w, h } — h already excludes that band.
 import { UI, WHITE, mixWithWhite, roundRect, scriptFontCss, wrapText } from "./shared.jsx";
 import { ellipsizeLines, listLines } from "./lib/localPost.mjs";
-import { holidayGreeting } from "./lib/holidayGreetings.mjs";
+import { HOLIDAY_PHOTO, holidayGreeting } from "./lib/holidayGreetings.mjs";
 import { parseScheduleLine } from "./lib/localTemplates.mjs";
 
 const SANS = (weight) => (size) => `${weight} ${size}px "Montserrat", sans-serif`;
@@ -313,42 +313,167 @@ const MOTIF_SPOTS = [
   [0.11, 0.88, 1, 0.3, 0.95], [0.26, 0.92, 0.6, -0.35, 0.65], [0.41, 0.87, 0.7, 0.15, 0.8], [0.58, 0.92, 0.55, -0.25, 0.6], [0.73, 0.87, 0.75, 0.35, 0.85], [0.88, 0.88, 1, -0.25, 0.95],
 ];
 
+// The accent mixed toward near-black, for backgrounds and text built from it.
+function darken(hex, amount) {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c, to) => Math.round(c + (to - c) * amount);
+  return `rgb(${mix((n >> 16) & 255, 20)}, ${mix((n >> 8) & 255, 14)}, ${mix(n & 255, 10)})`;
+}
+
+// A white panel behind the text, for backgrounds too busy to read on.
+const PANEL = { x: 0.13, y: 0.2, w: 0.74, h: 0.6 };
+
+// Every background is made from the accent color, so all of them match the
+// agent's branding. `paint` fills the box; `dark` ones put dark text and
+// accent shapes on a light background, and `panel` ones sit the text on PANEL.
+const HOLIDAY_PAINT = {
+  gradient: {
+    paint: (ctx, w, h, u, accent) => {
+      const fill = ctx.createLinearGradient(0, 0, 0, h);
+      fill.addColorStop(0, darken(accent, 0.12));
+      fill.addColorStop(1, darken(accent, 0.5));
+      ctx.fillStyle = fill;
+      ctx.fillRect(0, 0, w, h);
+    },
+  },
+  soft: {
+    dark: true,
+    paint: (ctx, w, h, u, accent) => {
+      ctx.fillStyle = mixWithWhite(accent, 0.86);
+      ctx.fillRect(0, 0, w, h);
+    },
+  },
+  night: {
+    paint: (ctx, w, h, u, accent) => {
+      ctx.fillStyle = darken(accent, 0.82);
+      ctx.fillRect(0, 0, w, h);
+      const glow = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.62);
+      glow.addColorStop(0, darken(accent, 0.42));
+      glow.addColorStop(1, darken(accent, 0.82));
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
+    },
+  },
+  lights: {
+    paint: (ctx, w, h, u, accent) => {
+      ctx.fillStyle = darken(accent, 0.45);
+      ctx.fillRect(0, 0, w, h);
+      // Golden-ratio steps scatter the circles evenly, and the same way in
+      // every render, so the download matches the preview.
+      for (let i = 0; i < 34; i++) {
+        ctx.beginPath();
+        ctx.arc(((i * 0.618) % 1) * w, ((i + 0.5) / 34) * h, u * (0.03 + ((i * 0.37) % 1) * 0.075), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255,255,255,${0.04 + ((i * 0.23) % 1) * 0.09})`;
+        ctx.fill();
+      }
+    },
+  },
+  burst: {
+    paint: (ctx, w, h, u, accent) => {
+      ctx.fillStyle = darken(accent, 0.38);
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = darken(accent, 0.24);
+      const reach = w + h;
+      for (let i = 0; i < 16; i++) {
+        const a = (i * Math.PI) / 8;
+        ctx.beginPath();
+        ctx.moveTo(w / 2, h / 2);
+        ctx.lineTo(w / 2 + Math.cos(a) * reach, h / 2 + Math.sin(a) * reach);
+        ctx.lineTo(w / 2 + Math.cos(a + Math.PI / 16) * reach, h / 2 + Math.sin(a + Math.PI / 16) * reach);
+        ctx.fill();
+      }
+    },
+  },
+  framed: {
+    dark: true,
+    paint: (ctx, w, h, u, accent) => {
+      ctx.fillStyle = accent;
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = WHITE;
+      ctx.fillRect(u * 0.03, u * 0.03, w - u * 0.06, h - u * 0.06);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = u * 0.004;
+      ctx.strokeRect(u * 0.042, u * 0.042, w - u * 0.084, h - u * 0.084);
+    },
+  },
+  stripes: {
+    dark: true,
+    panel: true,
+    paint: (ctx, w, h, u, accent) => {
+      ctx.fillStyle = darken(accent, 0.1);
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = darken(accent, 0.28);
+      ctx.lineWidth = u * 0.06;
+      for (let x = -h; x < w + h; x += u * 0.17) {
+        ctx.beginPath();
+        ctx.moveTo(x, h + u * 0.1);
+        ctx.lineTo(x + h + u * 0.2, -u * 0.1);
+        ctx.stroke();
+      }
+    },
+  },
+  plaid: {
+    dark: true,
+    panel: true,
+    paint: (ctx, w, h, u, accent) => {
+      ctx.fillStyle = darken(accent, 0.08);
+      ctx.fillRect(0, 0, w, h);
+      const step = u * 0.2;
+      ctx.fillStyle = "rgba(20,14,10,0.2)";
+      for (let x = 0; x < w; x += step) ctx.fillRect(x, 0, step / 2, h);
+      for (let y = 0; y < h; y += step) ctx.fillRect(0, y, w, step / 2);
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      for (let x = step * 0.75; x < w; x += step) ctx.fillRect(x, 0, u * 0.004, h);
+      for (let y = step * 0.75; y < h; y += step) ctx.fillRect(0, y, w, u * 0.004);
+    },
+  },
+};
+
 export function drawHoliday(ctx, { w, h, form, drawPhoto, hasPhoto }) {
   const u = Math.min(w, h);
-  // A photo is optional here: without one the brand color is the background.
-  if (hasPhoto) {
+  const accent = form.accentColor;
+  const bg = HOLIDAY_PAINT[form.holidayBg] || HOLIDAY_PAINT.gradient;
+  const onPhoto = form.holidayBg === HOLIDAY_PHOTO && hasPhoto;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, w, h);
+  ctx.clip();
+  if (onPhoto) {
     drawPhoto(0, 0, w, h);
     ctx.fillStyle = "rgba(20,14,10,0.52)";
-  } else {
-    ctx.fillStyle = form.accentColor;
     ctx.fillRect(0, 0, w, h);
-    const shade = ctx.createLinearGradient(0, 0, 0, h);
-    shade.addColorStop(0, "rgba(20,14,10,0.12)");
-    shade.addColorStop(1, "rgba(20,14,10,0.5)");
-    ctx.fillStyle = shade;
-  }
-  ctx.fillRect(0, 0, w, h);
+  } else bg.paint(ctx, w, h, u, accent);
+  ctx.restore();
 
+  const shapeColor = bg.dark && !bg.panel ? accent : WHITE;
   const shape = MOTIFS[holidayGreeting(form.holiday).motif];
   MOTIF_SPOTS.forEach(([x, y, size, tilt, opacity], i) => {
     ctx.save();
     ctx.translate(x * w, y * h);
     ctx.rotate(tilt);
     ctx.globalAlpha = opacity;
-    ctx.fillStyle = WHITE;
-    ctx.strokeStyle = WHITE;
+    ctx.fillStyle = shapeColor;
+    ctx.strokeStyle = shapeColor;
     shape(ctx, u * 0.085 * size, i);
     ctx.restore();
   });
 
-  const greeting = fitText(ctx, form.holidayGreeting, { font: (s) => scriptFontCss(form.scriptFont, s), size: u * 0.19, maxW: w * 0.76, maxH: h * 0.44, leading: 1.12 });
-  const message = fitText(ctx, form.holidayMessage, { font: SANS(600), size: u * 0.042, maxW: Math.min(w * 0.72, u * 0.95), maxH: h * 0.18, leading: 1.4 });
+  if (bg.panel) {
+    ctx.fillStyle = WHITE;
+    roundRect(ctx, w * PANEL.x, h * PANEL.y, w * PANEL.w, h * PANEL.h, u * 0.025);
+    ctx.fill();
+  }
+  const greetingColor = bg.dark ? darken(accent, 0.3) : WHITE;
+  const messageColor = bg.dark ? UI.ink : WHITE;
+  const textW = w * (bg.panel ? PANEL.w - 0.1 : 0.76);
+  const greeting = fitText(ctx, form.holidayGreeting, { font: (s) => scriptFontCss(form.scriptFont, s), size: u * 0.19, maxW: textW, maxH: h * (bg.panel ? 0.34 : 0.44), leading: 1.12 });
+  const message = fitText(ctx, form.holidayMessage, { font: SANS(600), size: u * 0.042, maxW: Math.min(textW, w * 0.72, u * 0.95), maxH: h * (bg.panel ? 0.14 : 0.18), leading: 1.4 });
   const hasMessage = !!(form.holidayMessage || "").trim();
-  const gap = hasMessage ? u * 0.04 : 0;
+  const gap = hasMessage ? Math.min(u * 0.04, h * 0.04) * (bg.panel ? 0.75 : 1) : 0;
   const top = (h - greeting.height - (hasMessage ? gap * 2 + message.height : 0)) / 2;
-  drawFitted(ctx, greeting, w / 2, top, WHITE, "center");
+  drawFitted(ctx, greeting, w / 2, top, greetingColor, "center");
   if (!hasMessage) return;
-  ctx.fillStyle = WHITE;
+  ctx.fillStyle = greetingColor;
   ctx.fillRect(w / 2 - u * 0.05, top + greeting.height + gap, u * 0.1, Math.max(2, u * 0.004));
-  drawFitted(ctx, message, w / 2, top + greeting.height + gap * 2, WHITE, "center");
+  drawFitted(ctx, message, w / 2, top + greeting.height + gap * 2, messageColor, "center");
 }
