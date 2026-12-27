@@ -6,6 +6,7 @@
 // category, so the Post Library maps those through this too.
 export const LOCAL_STYLE_LABELS = {
   card: "Local & Trending",
+  holiday: "Holiday Greeting",
   testimonial: "Client Testimonial",
   tips: "Tip List",
   stats: "Market Stats",
@@ -41,6 +42,7 @@ export function postTitle(form) {
     case "testimonial": return form.clientName ? `${form.clientName} review` : "Client testimonial";
     case "quote": return form.quoteEyebrow || (form.quoteText || "").trim().split(/\s+/).slice(0, 6).join(" ");
     case "poll": return form.pollHeadline || [form.optionA, form.optionB].filter(Boolean).join(" vs ");
+    case "holiday": return form.holidayGreeting || form.holiday || "";
     case "qa": return form.question || "";
     default: return form.subject || "";
   }
