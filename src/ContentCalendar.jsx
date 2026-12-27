@@ -5,7 +5,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, Sparkles, Info, X, Pencil, Tras
 import { UI, ACCENT, WHITE, mixWithWhite, TopNav, writePostHandoff, RotatingTip } from "./shared.jsx";
 import { PLANNER_TIPS } from "./lib/tips.mjs";
 import { firstHoliday, holidayLabelsByDate, upcomingHolidays } from "./lib/holidays.mjs";
-import { groupAgendaDays, formatDateRange, monthWeeks, newPostFor, weekIndexOf, withCategory, withDate } from "./lib/planner.mjs";
+import { agendaWeeks, groupAgendaDays, formatDateRange, monthWeeks, newPostFor, weekIndexOf, withCategory, withDate } from "./lib/planner.mjs";
 import { HOLIDAY_GREETINGS } from "./lib/holidayGreetings.mjs";
 import { IDEA_GROUPS, PLAN_CATEGORY_KEYS, randomIdea } from "./lib/postIdeas.mjs";
 import { useAuth, api } from "./auth/AuthContext.jsx";
@@ -178,6 +178,12 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
   const [editingRecurring, setEditingRecurring] = useState(null);
   const [editingIdea, setEditingIdea] = useState(null);
   const [showEarlier, setShowEarlier] = useState(false);
+  // Agenda weeks the agent has opened or closed, by week index. A week that
+  // isn't in here is closed, except the first one listed.
+  const [weekToggles, setWeekToggles] = useState({});
+  const [openPostId, setOpenPostId] = useState(null);
+  const [ideasOpen, setIdeasOpen] = useState(false);
+  const [recurringOpen, setRecurringOpen] = useState(false);
   const [selectedDay, setSelectedDay] = useState(null);
   const [weekIndex, setWeekIndex] = useState(() => weekIndexOf(toDateKey(new Date())));
   const [dropTarget, setDropTarget] = useState(null);
@@ -197,6 +203,8 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
     setWeekIndex(nextKey === todayKey.slice(0, 7) ? weekIndexOf(todayKey) : 0);
     setSelectedDay(null);
     setShowEarlier(false);
+    setWeekToggles({});
+    setOpenPostId(null);
     setAutofillNote("");
     setClearArmed(false);
     if (contentDay) writeOpenContentDay(nextKey);
@@ -391,6 +399,7 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
   }
 
   function confirmSuggested(id) {
+    setOpenPostId((cur) => (cur === id ? null : cur));
     return patchPost(id, { status: "confirmed" }, "Couldn't confirm that post.");
   }
 
@@ -534,7 +543,19 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
     : [];
   const earlierPostCount = earlierDays.reduce((n, d) => n + d.posts.length, 0);
   const days = monthDayKeys.filter((k) => !isCurrentMonth || k >= todayKey).map(dayInfo);
-  const agendaItems = groupAgendaDays(days, todayKey);
+  const weeks = agendaWeeks(days, todayKey);
+  const isWeekOpen = (week) => weekToggles[week.index] ?? week === weeks[0];
+  const allWeeksOpen = weeks.every(isWeekOpen);
+
+  function setWeekOpen(index, open) {
+    setWeekToggles((cur) => ({ ...cur, [index]: open }));
+  }
+
+  // A post that was just planned or moved shouldn't land out of sight in a
+  // closed week.
+  function showWeekOf(dateKey) {
+    if (dateKey.startsWith(monthKey)) setWeekOpen(weekIndexOf(dateKey), true);
+  }
 
   function openNewPost(dateKey, holiday) {
     setEditing(newPostFor(dateKey || todayKey, posts, holiday));
@@ -568,6 +589,7 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
     try {
       await persistPost();
       setEditing(null);
+      showWeekOf(editing.date);
       await loadPosts();
     } catch (err) {
       setError(err.message || "Couldn't save that post.");
@@ -609,6 +631,14 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
 
   const rowHandlers = { onConfirm: confirmSuggested, onDismiss: dismissSuggested, onSwap: swapSuggested, onEdit: openEditPost, onTogglePosted: togglePosted };
   const dnd = { dropProps, dropTarget, enabled: isWide };
+  const agendaProps = {
+    todayKey,
+    onAdd: openNewPost,
+    openPostId,
+    onTogglePost: (id) => setOpenPostId((cur) => (cur === id ? null : id)),
+    handlers: rowHandlers,
+    dnd,
+  };
   const selected = selectedDay && selectedDay.startsWith(monthKey) ? dayInfo(selectedDay) : null;
 
   // Shared by the calendar and Content Day.
@@ -872,7 +902,19 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
           <p className="font-body text-sm" style={{ color: UI.inkSoft }}>Loading…</p>
         ) : activeView === "agenda" ? (
           <div>
-            <h3 className="font-body text-[13px] font-semibold mb-2.5" style={{ color: UI.ink }}>{isCurrentMonth ? "Upcoming posts" : "Posts this month"}</h3>
+            <div className="flex items-center justify-between">
+              <h3 className="font-body text-[13px] font-semibold" style={{ color: UI.ink }}>{isCurrentMonth ? "Upcoming posts" : "Posts this month"}</h3>
+              {weeks.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setWeekToggles(Object.fromEntries(weeks.map((w) => [w.index, !allWeeksOpen])))}
+                  className="press-fx font-body text-xs font-bold px-1"
+                  style={{ color: ACCENT, minHeight: 44 }}
+                >
+                  {allWeeksOpen ? "Close all weeks" : "Open all weeks"}
+                </button>
+              )}
+            </div>
 
             {earlierPostCount > 0 && (
               <div className="mb-1">
@@ -885,29 +927,28 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
                   <ChevronDown size={14} style={{ transform: showEarlier ? "rotate(180deg)" : "none", transition: "transform 0.15s" }} />
                   {showEarlier ? "Hide" : "Show"} earlier this month ({earlierPostCount} post{earlierPostCount === 1 ? "" : "s"})
                 </button>
-                {showEarlier && earlierDays.map((day) => (
-                  <AgendaDay key={day.date} day={day} todayKey={todayKey} onAdd={null} handlers={rowHandlers} dnd={dnd} />
-                ))}
+                {showEarlier && (
+                  <div className="rounded-2xl overflow-hidden mb-3" style={{ border: `1.5px solid ${UI.line}`, background: UI.card }}>
+                    {earlierDays.map((day) => <AgendaDay key={day.date} day={day} {...agendaProps} />)}
+                  </div>
+                )}
               </div>
             )}
 
-            {agendaItems.map((item) => (
-              item.type === "day" ? (
-                <AgendaDay key={item.day.date} day={item.day} todayKey={todayKey} onAdd={openNewPost} handlers={rowHandlers} dnd={dnd} />
-              ) : (
-                <div key={item.days[0].date} className="flex items-center justify-between py-1" style={{ borderTop: `1px solid ${UI.line}` }}>
-                  <span className="font-body text-sm" style={{ color: UI.inkSoft }}>
-                    <span className="font-semibold" style={{ color: UI.ink }}>{formatDateRange(item.days[0].date, item.days[item.days.length - 1].date)}</span>
-                    <span className="mx-1.5" style={{ color: UI.line }}>·</span>
-                    {item.days.length} open days
-                  </span>
-                  {item.days[item.days.length - 1].date >= todayKey ? (
-                    <button onClick={() => openNewPost(item.days.find((d) => d.date >= todayKey).date)} className="press-fx flex items-center justify-center font-body text-xs font-bold px-2" style={{ color: ACCENT, minHeight: 44 }}>+ Add</button>
-                  ) : <span style={{ minHeight: 44 }} />}
-                </div>
-              )
-            ))}
-            {days.length === 0 && <p className="font-body text-sm" style={{ color: UI.inkSoft }}>Nothing left this month.</p>}
+            {weeks.length > 0 ? (
+              <div className="rounded-2xl overflow-hidden" style={{ border: `2px solid ${UI.ink}`, background: UI.card }}>
+                {weeks.map((week, i) => (
+                  <AgendaWeek
+                    key={week.index}
+                    week={week}
+                    first={i === 0}
+                    open={isWeekOpen(week)}
+                    onSetOpen={(open) => setWeekOpen(week.index, open)}
+                    {...agendaProps}
+                  />
+                ))}
+              </div>
+            ) : <p className="font-body text-sm" style={{ color: UI.inkSoft }}>Nothing left this month.</p>}
           </div>
         ) : activeView === "week" ? (
           <WeekView
@@ -934,7 +975,7 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
             />
             {selected ? (
               <div className="rounded-xl p-3 mt-3" style={{ border: `1.5px solid ${UI.line}`, background: UI.card }}>
-                <AgendaDay day={selected} todayKey={todayKey} onAdd={openNewPost} handlers={rowHandlers} dnd={dnd} bare />
+                <DayDetail day={selected} todayKey={todayKey} onAdd={openNewPost} handlers={rowHandlers} />
                 {selected.posts.length > 0 && (
                   <button onClick={() => openNewPost(selected.date)} className="press-fx font-body text-xs font-bold px-1" style={{ color: ACCENT, minHeight: 44 }}>+ Add another post</button>
                 )}
@@ -948,10 +989,13 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
         )}
 
         {/* Ideas */}
-        <div className="flex items-center justify-between mt-6 mb-2.5">
-          <h3 className="font-body text-[13px] font-semibold" style={{ color: UI.ink }}>Saved ideas</h3>
-          <button onClick={() => setEditingIdea({ title: "", category: "community", targetDate: "" })} className="press-fx font-body text-xs font-bold px-1" style={{ color: ACCENT, minHeight: 44 }}>+ Add</button>
-        </div>
+        <FoldSection
+          title="Saved ideas"
+          count={ideas.length}
+          open={ideasOpen}
+          onToggle={() => setIdeasOpen((v) => !v)}
+          onAdd={() => { setIdeasOpen(true); setEditingIdea({ title: "", category: "community", targetDate: "" }); }}
+        >
         {ideas.length === 0 ? (
           <p className="font-body text-sm" style={{ color: UI.inkSoft }}>
             No saved ideas yet — jot down anything you want to post about someday, and add it to your plan when you're ready.
@@ -979,12 +1023,16 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
             </button>
           </div>
         ))}
+        </FoldSection>
 
         {/* Recurring topics */}
-        <div className="flex items-center justify-between mt-6 mb-2.5">
-          <h3 className="font-body text-[13px] font-semibold" style={{ color: UI.ink }}>Recurring topics</h3>
-          <button onClick={openNewRecurring} className="press-fx font-body text-xs font-bold px-1" style={{ color: ACCENT, minHeight: 44 }}>+ Add</button>
-        </div>
+        <FoldSection
+          title="Recurring topics"
+          count={recurringTopics.length}
+          open={recurringOpen}
+          onToggle={() => setRecurringOpen((v) => !v)}
+          onAdd={() => { setRecurringOpen(true); openNewRecurring(); }}
+        >
         {recurringTopics.length === 0 ? (
           <p className="font-body text-sm" style={{ color: UI.inkSoft }}>
             No recurring topics yet — e.g. "the 20th of every month, post a this-or-that."
@@ -1014,6 +1062,7 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
             </button>
           </div>
         ))}
+        </FoldSection>
       </main>
 
       {postModal}
@@ -1039,16 +1088,202 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
   );
 }
 
-// One day's block in the agenda — also reused as the detail panel under the
-// month grid, so a post can be confirmed, edited or ticked off from either view.
-function AgendaDay({ day, todayKey, onAdd, handlers, dnd, bare = false }) {
-  const isDrop = dnd?.dropTarget === day.date;
+// A titled list that starts closed, so the planner's side lists don't add to
+// the length of the page until they're wanted.
+function FoldSection({ title, count, open, onToggle, onAdd, children }) {
+  return (
+    <section className="mt-3">
+      <div className="flex items-center justify-between">
+        <h3 className="flex-1">
+          <button type="button" onClick={onToggle} aria-expanded={open} className="press-fx w-full flex items-center gap-1.5 text-left font-body text-[13px] font-semibold" style={{ color: UI.ink, minHeight: 44 }}>
+            <ChevronDown size={15} style={{ color: UI.inkSoft, transform: open ? "none" : "rotate(-90deg)", transition: "transform 0.15s" }} />
+            {title}
+            {count > 0 && <span className="font-normal" style={{ color: UI.inkSoft }}>({count})</span>}
+          </button>
+        </h3>
+        <button type="button" onClick={onAdd} className="press-fx font-body text-xs font-bold px-2" style={{ color: ACCENT, minHeight: 44 }} aria-label={`Add to ${title.toLowerCase()}`}>+ Add</button>
+      </div>
+      {open && <div className="mt-1">{children}</div>}
+    </section>
+  );
+}
+
+// One week of the agenda: a header that sums the week up, and its days when open.
+function AgendaWeek({ week, first, open, onSetOpen, ...dayProps }) {
+  const { todayKey, onAdd, dnd } = dayProps;
+  const { days, label, planned, suggested } = week;
+  const from = days[0].date;
+  const to = days[days.length - 1].date;
+  const range = from === to ? formatShortDate(from) : formatDateRange(from, to);
+  const holidays = days.filter((d) => d.holiday);
+  // Dragging a post over a closed week opens it, so its days can be dropped on.
+  const openOnDrag = dnd.enabled && !open
+    ? { onDragEnter: (e) => { if (e.dataTransfer.types.includes(DRAG_TYPE)) onSetOpen(true); } }
+    : {};
+
+  return (
+    <section style={first ? undefined : { borderTop: `1px solid ${UI.line}` }}>
+      <h4>
+        <button
+          type="button"
+          onClick={() => onSetOpen(!open)}
+          aria-expanded={open}
+          className="w-full flex items-center gap-2 px-3 py-2 text-left"
+          style={{ minHeight: 52, background: open ? UI.stone : "transparent" }}
+          {...openOnDrag}
+        >
+          <ChevronDown size={16} className="flex-shrink-0" style={{ color: UI.inkSoft, transform: open ? "none" : "rotate(-90deg)", transition: "transform 0.15s" }} />
+          <span className="flex-1 min-w-0 font-body text-sm font-semibold" style={{ color: UI.ink }}>
+            {label || range}
+            {label && <span className="font-normal text-xs ml-1.5 whitespace-nowrap" style={{ color: UI.inkSoft }}>{range}</span>}
+          </span>
+          {!open && holidays.map((d) => <span key={d.date} title={d.holiday}><HolidayBadge name={d.holiday} /><span className="sr-only">{d.holiday}</span></span>)}
+          <span className="font-body text-xs text-right flex-shrink-0" style={{ color: UI.inkSoft }}>
+            {planned > 0 && `${planned} planned`}
+            {planned > 0 && suggested > 0 && " · "}
+            {suggested > 0 && <span className="font-bold" style={{ color: ACCENT }}>{suggested} to review</span>}
+            {planned + suggested === 0 && "Nothing planned"}
+          </span>
+        </button>
+      </h4>
+      {open && groupAgendaDays(days, todayKey).map((item) => (
+        item.type === "day" ? (
+          <AgendaDay key={item.day.date} day={item.day} {...dayProps} />
+        ) : (
+          <AgendaOpenRow
+            key={item.days[0].date}
+            label={formatDateRange(item.days[0].date, item.days[item.days.length - 1].date)}
+            note={`${item.days.length} open days`}
+            onAdd={item.days[0].date >= todayKey ? () => onAdd(item.days[0].date) : null}
+          />
+        )
+      ))}
+    </section>
+  );
+}
+
+function AgendaOpenRow({ label, note, onAdd }) {
+  return (
+    <div className="flex items-center gap-2.5 pl-3 pr-1" style={{ borderTop: `1px solid ${UI.line}`, minHeight: 44 }}>
+      <span className="font-body text-[13px] font-semibold whitespace-nowrap" style={{ color: UI.inkSoft }}>{label}</span>
+      <span className="flex-1 font-body text-xs" style={{ color: UI.inkSoft }}>{note}</span>
+      {onAdd && <button type="button" onClick={onAdd} className="press-fx font-body text-xs font-bold px-2" style={{ color: ACCENT, minHeight: 44 }} aria-label={`Plan a post, ${label}`}>+ Add</button>}
+    </div>
+  );
+}
+
+// One day of the agenda: the date down the left, one line per post beside it.
+function AgendaDay({ day, todayKey, onAdd, openPostId, onTogglePost, handlers, dnd }) {
+  const isToday = day.date === todayKey;
+  const isDrop = dnd.dropTarget === day.date;
+  // The holiday's own post already names it.
+  const showHoliday = day.holiday && !day.posts.some((p) => p.title === day.holiday);
+  const canAdd = day.date >= todayKey;
   return (
     <div
-      className={`py-0.5 rounded-md ${day.holiday ? "-mx-2 px-2" : ""}`}
-      style={{ ...(bare ? {} : { borderTop: `1px solid ${UI.line}` }), ...(day.holiday ? { background: mixWithWhite(HOLIDAY_COLOR, 0.9) } : {}), ...(isDrop ? { background: mixWithWhite(ACCENT, 0.9) } : {}) }}
-      {...(dnd?.enabled ? dnd.dropProps(day.date) : {})}
+      className="flex gap-2 pl-3"
+      style={{
+        borderTop: `1px solid ${UI.line}`,
+        background: isDrop ? mixWithWhite(ACCENT, 0.88) : day.holiday ? mixWithWhite(HOLIDAY_COLOR, 0.93) : undefined,
+      }}
+      {...(dnd.enabled ? dnd.dropProps(day.date) : {})}
     >
+      <div className="flex-shrink-0 font-body text-[13px] font-semibold leading-tight flex flex-col justify-center" style={{ width: 50, height: 44, color: isToday ? ACCENT : UI.ink }}>
+        {day.num}
+        {isToday && <span className="text-[10.5px] font-bold">Today</span>}
+      </div>
+      <div className="flex-1 min-w-0">
+        {(showHoliday || day.posts.length === 0) && (
+          <div className="flex items-center gap-2 pr-1" style={{ minHeight: 44 }}>
+            {showHoliday && <HolidayBadge name={day.holiday} />}
+            <span className="flex-1 min-w-0 font-body text-sm" style={showHoliday ? { color: HOLIDAY_COLOR, fontWeight: 700 } : { color: UI.inkSoft }}>
+              {showHoliday ? day.holiday : "No post planned"}
+            </span>
+            {day.posts.length === 0 && canAdd && (
+              <button type="button" onClick={() => onAdd(day.date)} className="press-fx font-body text-xs font-bold px-2" style={{ color: ACCENT, minHeight: 44 }} aria-label={`Plan a post, ${day.num}`}>+ Add</button>
+            )}
+          </div>
+        )}
+        {day.posts.map((post) => (
+          <AgendaRow key={post.id} post={post} open={openPostId === post.id} onToggle={() => onTogglePost(post.id)} draggable={dnd.enabled} {...handlers} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// A post as one line with its most likely action on the right. Tapping the
+// line shows the full title and everything else that can be done with it.
+function AgendaRow({ post, open, onToggle, draggable, onConfirm, onDismiss, onSwap, onEdit, onTogglePosted }) {
+  const suggested = post.status === "suggested";
+  const secondary = { minHeight: 44, border: `1px solid ${UI.line}`, color: UI.ink, background: UI.card };
+  const buttonClass = "press-fx inline-flex items-center gap-1 font-body text-xs font-bold rounded-md px-2 sm:px-3";
+  const sourceLabel = post.source === "recurring" ? "Recurring" : post.source === "idea" ? "From your ideas" : "Suggested";
+  return (
+    <div {...(draggable ? postDragProps(post) : {})} style={{ cursor: draggable ? "grab" : undefined }}>
+      <div className="flex items-center" style={{ minHeight: 44 }}>
+        <button type="button" onClick={onToggle} aria-expanded={open} className="flex-1 min-w-0 flex items-center gap-2 text-left" style={{ minHeight: 44 }}>
+          <CategoryDot category={post.category} size={9} hollow={suggested} />
+          <span
+            className={`flex-1 min-w-0 font-body text-sm font-medium ${open ? "py-2 leading-snug break-words" : "truncate"}`}
+            style={{ color: post.posted ? UI.inkSoft : UI.ink, textDecoration: post.posted ? "line-through" : "none" }}
+          >
+            {post.title}
+          </span>
+          {suggested && (
+            <span className="inline-flex items-center gap-1 font-body text-[10.5px] font-bold rounded px-1.5 py-0.5 flex-shrink-0" style={{ background: mixWithWhite(ACCENT, 0.88), color: ACCENT }}>
+              {post.source === "recurring" ? <Repeat size={10} aria-hidden="true" /> : <Sparkles size={10} aria-hidden="true" />}
+              <span className="sr-only sm:not-sr-only">{sourceLabel}</span>
+            </span>
+          )}
+        </button>
+        {suggested ? (
+          <button type="button" onClick={() => onConfirm(post.id)} className="press-fx flex items-center justify-center flex-shrink-0" style={{ width: 44, height: 44 }} aria-label={`Confirm ${post.title}`} title="Confirm">
+            <span className="flex items-center justify-center rounded-md" style={{ width: 26, height: 26, background: ACCENT, color: WHITE }}><Check size={15} /></span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onTogglePosted(post)}
+            className="press-fx flex items-center justify-center flex-shrink-0"
+            style={{ color: post.posted ? "#0F9D58" : UI.inkSoft, width: 44, height: 44 }}
+            aria-pressed={!!post.posted}
+            aria-label={`${post.posted ? "Mark as not posted" : "Mark as posted"}: ${post.title}`}
+            title={post.posted ? "Posted" : "Mark as posted"}
+          >
+            {post.posted ? <CheckCircle2 size={18} /> : <Circle size={18} />}
+          </button>
+        )}
+      </div>
+      {open && (
+        <div className="pb-2.5 pr-3 pl-[17px]">
+          <div className="font-body text-xs mb-2" style={{ color: UI.inkSoft }}>
+            {categoryLabel(post.category)}{suggested ? ` · ${sourceLabel}` : post.posted ? " · Posted" : ""}
+          </div>
+          <div className="flex gap-1.5 flex-wrap">
+            {suggested ? (
+              <>
+                <button type="button" onClick={() => onConfirm(post.id)} className={buttonClass} style={{ minHeight: 44, background: ACCENT, color: WHITE }}>Confirm</button>
+                {post.source === "autofill" && (
+                  <button type="button" onClick={() => onSwap(post)} className={buttonClass} style={secondary} title="Swap for another idea in this category"><Shuffle size={12} className="hidden sm:block" /> Swap</button>
+                )}
+                <button type="button" onClick={() => onEdit(post)} className={buttonClass} style={secondary}>Edit</button>
+                <button type="button" onClick={() => onDismiss(post)} className={buttonClass} style={secondary}>Dismiss</button>
+              </>
+            ) : (
+              <button type="button" onClick={() => onEdit(post)} className={buttonClass} style={secondary}><Pencil size={12} /> Edit post</button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// The panel under the month grid for the day that's selected there.
+function DayDetail({ day, todayKey, onAdd, handlers }) {
+  return (
+    <div className={`py-0.5 rounded-md ${day.holiday ? "-mx-2 px-2" : ""}`} style={day.holiday ? { background: mixWithWhite(HOLIDAY_COLOR, 0.9) } : undefined}>
       <div className={`flex ${day.holiday ? "items-center" : "items-baseline"} gap-2 py-2 flex-wrap`}>
         <span className="font-body text-[13.5px] font-semibold" style={{ color: day.date === todayKey ? ACCENT : UI.ink }}>{day.num}</span>
         <span className="font-body text-xs" style={{ color: UI.inkSoft }}>{day.dow}</span>
@@ -1063,23 +1298,22 @@ function AgendaDay({ day, todayKey, onAdd, handlers, dnd, bare = false }) {
       {day.posts.length === 0 && (
         <div className="flex items-center justify-between py-2">
           <span className="font-body text-sm" style={{ color: UI.inkSoft }}>No post planned</span>
-          {onAdd && day.date >= todayKey && (
+          {day.date >= todayKey && (
             <button onClick={() => onAdd(day.date)} className="press-fx flex items-center justify-center font-body text-xs font-bold px-2" style={{ color: ACCENT, minHeight: 44 }}>+ Add</button>
           )}
         </div>
       )}
 
-      {day.posts.map((post) => <PostRow key={post.id} post={post} draggable={!!dnd?.enabled} {...handlers} />)}
+      {day.posts.map((post) => <PostRow key={post.id} post={post} {...handlers} />)}
     </div>
   );
 }
 
-function PostRow({ post, draggable, onConfirm, onDismiss, onSwap, onEdit, onTogglePosted }) {
+function PostRow({ post, onConfirm, onDismiss, onSwap, onEdit, onTogglePosted }) {
   const color = CATEGORIES[post.category]?.color || UI.inkSoft;
-  const drag = draggable ? { ...postDragProps(post), style: { cursor: "grab" } } : {};
   if (post.status === "suggested") {
     return (
-      <div {...drag} className="relative flex items-start gap-2.5 rounded-lg p-2.5 my-1.5" style={{ ...drag.style, background: mixWithWhite(ACCENT, 0.94), border: `1.5px dashed ${ACCENT}` }}>
+      <div className="relative flex items-start gap-2.5 rounded-lg p-2.5 my-1.5" style={{ background: mixWithWhite(ACCENT, 0.94), border: `1.5px dashed ${ACCENT}` }}>
         <div className="flex-1 min-w-0">
           <div className="font-body text-sm font-medium leading-snug" style={{ color: UI.ink }}>{post.title}</div>
           <div className="flex items-center gap-1.5 mt-1 flex-wrap">
@@ -1109,7 +1343,7 @@ function PostRow({ post, draggable, onConfirm, onDismiss, onSwap, onEdit, onTogg
     );
   }
   return (
-    <div {...drag} className="flex items-start gap-2.5 py-2">
+    <div className="flex items-start gap-2.5 py-2">
       <span className="w-[3px] self-stretch rounded mt-0.5" style={{ background: color }} />
       <div className="flex-1 min-w-0">
         <div className="font-body text-sm font-medium leading-snug" style={{ color: post.posted ? UI.inkSoft : UI.ink, textDecoration: post.posted ? "line-through" : "none" }}>{post.title}</div>
