@@ -25,7 +25,7 @@ export function OnboardingWizard() {
         paddingBottom: "calc(2.5rem + env(safe-area-inset-bottom))",
       }}
     >
-      <div className="max-w-4xl mx-auto">
+      <div className="max-w-6xl mx-auto">
         <div className="flex items-start justify-between gap-4 mb-6">
           <div>
             <h1 className="font-display font-bold text-xl mb-1.5" style={{ color: AUTH.ink }}>Welcome to PostKey!</h1>

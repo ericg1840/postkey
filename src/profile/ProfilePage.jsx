@@ -1,11 +1,13 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { User, Building2, Check, Download, Trash2, ImageOff, Loader2, CalendarClock, FileEdit, Pencil, Share2, X } from "lucide-react";
+import { User, Building2, Check, Download, Trash2, ImageOff, Loader2, CalendarClock, FileEdit, Pencil, Share2, X, Heart, MessageCircle, Send, Bookmark } from "lucide-react";
 import {
   UI, ACCENT, WHITE, ColorSwatchPicker, SCRIPT_FONTS, scriptFontCss,
   DEFAULT_HEADSHOT_URL, DEFAULT_LOGO_URL, mixWithWhite,
   useAgentAsset, UploadBox, TopNav, HeadshotAdjuster, headshotFrameFromKit, drawHeadshotCircle,
+  ASPECTS, firstNameOf, drawContactBand, useDefaultImage,
   loadPostDrafts, deletePostDraft, syncPostDrafts, writeDraftHandoff,
 } from "../shared.jsx";
+import { drawBoldLayout } from "../boldLayout.mjs";
 import { useAuth, api } from "../auth/AuthContext.jsx";
 import { LOCAL_STYLE_LABELS } from "../lib/localPost.mjs";
 
@@ -647,41 +649,75 @@ function DraftsSection({ onSwitchTool }) {
   );
 }
 
+// The made-up listing in the preview, and stand-ins for the contact details
+// every post needs until they're filled in. Office phone and website have no
+// stand-in: a post simply leaves them out.
+const SAMPLE_LISTING = { word1: "Just", script: "Listed!", address: "123 Example St, Your Town", price: "$750,000", beds: "4", baths: "3", contactBg: "white" };
+const SAMPLE_CONTACT = { agentName: "Your Name, Realtor", agentPhone: "(555) 123-4567", agentEmail: "you@example.com", brokerageName: "Your Brokerage" };
+const SAMPLE_FRAME = { focus: { x: 0.35, y: 0.5 }, zoom: 1 };
+
+// A sample post as it would look in a feed, drawn by the Listings tool's own
+// Bold layout, so what's typed here appears exactly as it will on a post.
 function BrandPreview({ data, headshot, logo }) {
-  const name = data.agentName || "Your Name, Realtor";
+  const canvasRef = useRef(null);
+  const bandRef = useRef(null);
+  const house = useDefaultImage("/homes/craftsman.webp");
+  const [fontPass, setFontPass] = useState(0);
+  const filled = Object.fromEntries(Object.entries(SAMPLE_CONTACT).map(([key, sample]) => [key, data[key].trim() || sample]));
+
+  // On a first visit this can run before the post fonts' stylesheet arrives,
+  // and load() then finds nothing to wait for. So draw with what's there, and
+  // keep asking for a few seconds until every font has really loaded.
+  useEffect(() => {
+    let timer;
+    let cancelled = false;
+    const load = async (triesLeft) => {
+      const fonts = ['900 60px "Playfair Display"', ...[600, 700, 800].map((weight) => `${weight} 30px "Montserrat"`), scriptFontCss(data.scriptFont, 40)];
+      const faces = await Promise.all(fonts.map((font) => document.fonts.load(font).catch(() => [])));
+      if (cancelled) return;
+      setFontPass((n) => n + 1);
+      if (triesLeft > 0 && faces.some((found) => found.length === 0)) timer = setTimeout(() => load(triesLeft - 1), 300);
+    };
+    load(20);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [data.scriptFont]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const band = bandRef.current;
+    if (!canvas || !band || !fontPass) return;
+    const form = { ...data, ...filled, ...SAMPLE_LISTING, badgeText: `New on the\nMarket${data.agentName.trim() ? ` with\n${firstNameOf(filled.agentName)}` : "!"}` };
+    // The same contact strip, drawn taller so its small print can be read.
+    band.width = 1080;
+    band.height = 300;
+    drawContactBand(band.getContext("2d"), 1080, 0, 300, form, headshot, logo);
+    if (!house) return;
+    const { w, h } = ASPECTS.square;
+    canvas.width = w;
+    canvas.height = h;
+    drawBoldLayout(canvas.getContext("2d"), { w, h, form, photo: { img: house, ...SAMPLE_FRAME }, headshot, logo });
+  });
+
   return (
-    <div className="rounded-2xl overflow-hidden border" style={{ borderColor: UI.line, maxWidth: 340 }}>
-      <div
-        className="flex flex-col items-center justify-center text-center px-6"
-        style={{ aspectRatio: "4 / 3", background: mixWithWhite(data.accentColor, 0.88) }}
-      >
-        <span className="font-body text-xs font-semibold tracking-wide mb-1" style={{ color: data.accentColor }}>
-          JUST LISTED
-        </span>
-        <span style={{ font: scriptFontCss(data.scriptFont, 34), color: UI.ink, lineHeight: 1.1 }}>
-          Open House!
-        </span>
-      </div>
-      <div className="flex items-center gap-2.5 px-3 py-2.5" style={{ background: BLACK_BAND }}>
-        {headshot.img && (
-          <HeadshotThumb headshot={headshot} size={34} />
-        )}
+    <>
+    <div className="rounded-2xl overflow-hidden border w-full" style={{ borderColor: UI.line, background: UI.card, boxShadow: "0 12px 30px rgba(27,36,48,0.12)" }}>
+      <div className="flex items-center gap-2.5 px-3.5 py-2.5">
+        <HeadshotThumb headshot={headshot} size={34} />
         <div className="min-w-0 flex-1">
-          <div className="font-body text-xs font-semibold truncate" style={{ color: "#FFFFFF" }}>{name}</div>
-          <div className="font-body truncate" style={{ color: "rgba(255,255,255,0.75)", fontSize: "0.65rem" }}>
-            {[data.agentPhone, data.agentEmail].filter(Boolean).join(" • ") || "(555) 123-4567"}
-            {data.brokerageName ? ` · ${data.brokerageName}` : ""}
-          </div>
+          <div className="font-body text-sm font-semibold truncate" style={{ color: UI.ink }}>{filled.agentName}</div>
+          <div className="font-body text-xs truncate" style={{ color: UI.inkSoft }}>{filled.brokerageName}</div>
         </div>
-        {logo.img && (
-          <img src={logo.img.src} alt="" className="flex-shrink-0" style={{ height: 24, width: "auto", objectFit: "contain" }} />
-        )}
+      </div>
+      <canvas ref={canvasRef} role="img" aria-label="Sample Just Listed post with your branding" style={{ display: "block", width: "100%", aspectRatio: "1 / 1", background: UI.stone }} />
+      <div className="flex items-center gap-4 px-3.5 py-3" aria-hidden="true" style={{ color: UI.ink }}>
+        <Heart size={20} /><MessageCircle size={20} /><Send size={20} /><Bookmark size={20} className="ml-auto" />
       </div>
     </div>
+    <span className="font-mono text-xs block mt-5 mb-2" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>YOUR CONTACT INFO, UP CLOSE</span>
+    <canvas ref={bandRef} role="img" aria-label="Your contact info as it appears on posts" className="rounded-xl border" style={{ display: "block", width: "100%", aspectRatio: "1080 / 300", borderColor: UI.line }} />
+    </>
   );
 }
-
-const BLACK_BAND = "#1B2430";
 
 // A small circle drawn with the same framing the templates use.
 function HeadshotThumb({ headshot, size }) {
@@ -746,8 +782,8 @@ export function BrandSection({ brandKit, saveBrandKit }) {
   };
 
   return (
-    <div className="grid lg:grid-cols-[1fr_auto] gap-8">
-      <div className="grid md:grid-cols-2 gap-x-8 gap-y-5">
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] gap-8 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
         <div className="grid grid-cols-2 gap-3 md:col-span-2">
           <UploadBox label="HEADSHOT" icon={User} state={headshot} hint="Your photo" />
           <UploadBox label="LOGO" icon={Building2} state={logo} hint="Brokerage logo" />
@@ -789,11 +825,12 @@ export function BrandSection({ brandKit, saveBrandKit }) {
         </div>
       </div>
 
-      <div>
-        <span className="font-mono text-xs block mb-2" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>PREVIEW</span>
+      {/* Stays in view beside the form, so each field's effect is visible. */}
+      <div className="w-full max-w-[420px] mx-auto lg:sticky lg:top-24">
+        <span className="font-mono text-xs block mb-2" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>POST PREVIEW</span>
         <BrandPreview data={data} headshot={headshot} logo={logo} />
-        <p className="font-body text-xs mt-2" style={{ color: UI.inkSoft, maxWidth: 340 }}>
-          An example of how your contact info appears on every post — real posts use your photos and chosen layout.
+        <p className="font-body text-xs mt-2.5" style={{ color: UI.inkSoft }}>
+          A sample Just Listed post with your details. Real posts use your own photos and the layout you choose.
         </p>
       </div>
     </div>

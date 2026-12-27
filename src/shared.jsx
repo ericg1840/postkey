@@ -1000,7 +1000,7 @@ export function HeadshotAdjuster({ headshot, onChange }) {
               step="0.05"
               value={frame.zoom}
               onChange={(e) => set({ ...frame, zoom: parseFloat(e.target.value) })}
-              className="flex-1"
+              className="flex-1 min-w-0"
               aria-label="Headshot zoom"
             />
           </div>
