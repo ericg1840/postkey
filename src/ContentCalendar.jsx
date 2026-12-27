@@ -7,6 +7,7 @@ import { holidaysByDate, upcomingHolidays } from "./lib/holidays.mjs";
 import { groupAgendaDays, formatDateRange, monthWeeks, weekIndexOf } from "./lib/planner.mjs";
 import { IDEA_GROUPS, PLAN_CATEGORY_KEYS, randomIdea } from "./lib/postIdeas.mjs";
 import { useAuth, api } from "./auth/AuthContext.jsx";
+import { ContentDay, ContentDayCard, readOpenContentDay, writeOpenContentDay } from "./ContentDay.jsx";
 
 // Purely a planning/tracking calendar — PostKey has no social API
 // integration, so nothing here actually publishes anything. It just helps
@@ -134,7 +135,12 @@ function postDragProps(post) {
 export function ContentCalendar({ onSwitchTool, onGoHome }) {
   const { user, logout } = useAuth();
   const [view, setView] = useState("agenda");
-  const [focusMonth, setFocusMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  // Reopens an unfinished Content Day after a trip to another tool, unless
+  // its month has since gone by.
+  const [contentDay, setContentDay] = useState(() => (readOpenContentDay() || "") >= monthKeyOf(new Date()));
+  const [focusMonth, setFocusMonth] = useState(() => (
+    contentDay ? new Date(`${readOpenContentDay()}-01T00:00:00`) : new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+  ));
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [autofillNote, setAutofillNote] = useState("");
   const [clearArmed, setClearArmed] = useState(false);
@@ -170,6 +176,13 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
     setShowEarlier(false);
     setAutofillNote("");
     setClearArmed(false);
+    if (contentDay) writeOpenContentDay(nextKey);
+  }
+
+  function toggleContentDay(open) {
+    writeOpenContentDay(open ? monthKey : null);
+    setContentDay(open);
+    window.scrollTo(0, 0);
   }
 
   // Holidays are computed, not fetched — they're deterministic, so there's
@@ -567,14 +580,163 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
       setEditing(null);
       return;
     }
-    writePostHandoff({ tool, field: HANDOFF_FIELD[editing.category], value: editing.title.trim() });
     setEditing(null);
+    openInTool(editing);
+  }
+
+  // Opens the tool that builds this kind of post, with its title filled in.
+  function openInTool({ category, title }) {
+    const tool = HANDOFF_TOOL[category];
+    writePostHandoff({ tool, field: HANDOFF_FIELD[category], value: title.trim() });
     onSwitchTool(tool);
   }
 
   const rowHandlers = { onConfirm: confirmSuggested, onDismiss: dismissSuggested, onSwap: swapSuggested, onEdit: openEditPost, onTogglePosted: togglePosted };
   const dnd = { dropProps, dropTarget, enabled: isWide };
   const selected = selectedDay && selectedDay.startsWith(monthKey) ? dayInfo(selectedDay) : null;
+
+  // Shared by the calendar and Content Day.
+  const monthNav = (
+    <div className="flex items-center justify-center gap-2 mb-4 sm:mb-6">
+      <button type="button" onClick={() => goToMonth(addMonths(focusMonth, -1))} disabled={contentDay && isCurrentMonth} className="press-fx flex items-center justify-center rounded-lg disabled:opacity-30" style={{ border: `2px solid ${UI.ink}`, width: 44, height: 44 }} aria-label="Previous month">
+        <ChevronLeft size={16} color={UI.ink} />
+      </button>
+      <h2 className="font-body text-sm font-semibold text-center" style={{ minWidth: "9rem" }} aria-live="polite">
+        {focusMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+      </h2>
+      <button type="button" onClick={() => goToMonth(addMonths(focusMonth, 1))} className="press-fx flex items-center justify-center rounded-lg" style={{ border: `2px solid ${UI.ink}`, width: 44, height: 44 }} aria-label="Next month">
+        <ChevronRight size={16} color={UI.ink} />
+      </button>
+      {!isCurrentMonth && (
+        <button
+          type="button"
+          onClick={() => goToMonth(new Date(today.getFullYear(), today.getMonth(), 1))}
+          className="press-fx font-body text-xs font-bold px-3 rounded-lg"
+          style={{ minHeight: 44, color: ACCENT, border: `1.5px solid ${UI.line}` }}
+        >
+          Today
+        </button>
+      )}
+    </div>
+  );
+
+  const errorBox = error && (
+    <div role="alert" className="flex items-start gap-2 rounded-lg p-3 mb-4 font-body text-sm" style={{ background: mixWithWhite("#C0392B", 0.9), color: "#C0392B" }}>
+      <span className="flex-1">{error}</span>
+      <button onClick={() => setError("")} className="press-fx flex items-center justify-center flex-shrink-0" style={{ width: 44, height: 44, margin: "-12px -12px -12px 0" }} aria-label="Dismiss error">
+        <X size={14} />
+      </button>
+    </div>
+  );
+
+  const planActions = (
+    <div className="flex items-center gap-3.5 mb-2">
+      <button
+        onClick={() => openNewPost(selected?.date && selected.date >= todayKey ? selected.date : contentDay && !isCurrentMonth ? monthDayKeys[0] : todayKey)}
+        className="press-fx flex-1 rounded-lg font-body text-sm font-bold transition"
+        style={{ minHeight: 44, background: ACCENT, color: WHITE, border: `2.5px solid ${UI.ink}`, boxShadow: `3px 3px 0 ${UI.ink}` }}
+      >
+        + Plan a post
+      </button>
+      <button
+        onClick={runAutofill}
+        disabled={autofillLoading || openDaysCount === 0}
+        className="press-fx flex items-center justify-center gap-1 font-body text-sm font-semibold whitespace-nowrap disabled:opacity-50 px-1"
+        style={{ color: ACCENT, minHeight: 44 }}
+        title="Adds about 3 suggested posts a week to open days, mixed across categories — nothing is planned until you confirm each one"
+      >
+        <Sparkles size={14} />
+        {autofillLoading ? "Filling…" : "Auto-fill month"}
+      </button>
+    </div>
+  );
+
+  const autofillNoteBox = autofillNote && (
+    <div className="flex items-start gap-2 rounded-lg p-3 mb-4" role="status" style={{ background: mixWithWhite(ACCENT, 0.93), border: `1px solid ${mixWithWhite(ACCENT, 0.5)}` }}>
+      <Info size={15} className="flex-shrink-0 mt-0.5" style={{ color: ACCENT }} />
+      <p className="font-body text-xs leading-relaxed flex-1" style={{ color: UI.ink }}>{autofillNote}</p>
+      <button onClick={() => setAutofillNote("")} className="press-fx flex items-center justify-center flex-shrink-0" style={{ color: UI.inkSoft, width: 44, height: 44, margin: "-12px -12px -12px 0" }} aria-label="Dismiss">
+        <X size={13} />
+      </button>
+    </div>
+  );
+
+  const suggestionBar = !loading && suggestedCount > 0 && (
+    <div className="flex items-center gap-2 mb-4 flex-wrap">
+      <span className="font-body text-xs font-semibold flex-1 whitespace-nowrap" style={{ color: UI.inkSoft }}>
+        {suggestedCount} suggestion{suggestedCount === 1 ? "" : "s"}
+      </span>
+      <button type="button" onClick={confirmAllSuggested} disabled={bulkBusy} className="press-fx inline-flex items-center gap-1 font-body text-xs font-bold rounded-md px-3 disabled:opacity-50" style={{ minHeight: 44, background: ACCENT, color: WHITE }}>
+        <Check size={13} /> Confirm all
+      </button>
+      {clearablePosts.length > 0 && (
+        <button
+          type="button"
+          onClick={clearAllSuggested}
+          onBlur={() => setClearArmed(false)}
+          disabled={bulkBusy}
+          className="press-fx font-body text-xs font-bold rounded-md px-3 disabled:opacity-50"
+          style={{ minHeight: 44, border: `1px solid ${clearArmed ? "#C0392B" : UI.line}`, color: clearArmed ? "#C0392B" : UI.ink, background: UI.card }}
+        >
+          {clearArmed ? `Tap again to clear ${clearablePosts.length}` : "Clear all"}
+        </button>
+      )}
+    </div>
+  );
+
+  const postModal = editing && (
+    <PostModal
+      editing={editing}
+      setEditing={setEditing}
+      onSave={savePost}
+      onDelete={editing.id ? deletePost : null}
+      onCreatePost={HANDOFF_TOOL[editing.category] ? createPostInTool : null}
+      onClose={() => setEditing(null)}
+    />
+  );
+
+  if (contentDay) {
+    const monthLabel = focusMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    return (
+      <div className="min-h-dvh" style={{ background: UI.page, color: UI.ink }}>
+        <TopNav active="calendar" onSwitch={onSwitchTool} userName={user?.fullName} onLogout={logout} onLogoClick={onGoHome} />
+        <main className="max-w-3xl mx-auto px-3 sm:px-6 py-4 sm:py-10">
+          <button type="button" onClick={() => toggleContentDay(false)} className="press-fx inline-flex items-center gap-1 font-body text-xs font-bold" style={{ color: ACCENT, minHeight: 44 }}>
+            <ChevronLeft size={14} /> Back to calendar
+          </button>
+          <div className="mb-4">
+            <h1 className="font-display font-bold" style={{ color: UI.ink, fontSize: "1.85rem" }}>Content Day</h1>
+            <p className="font-body text-sm mt-1" style={{ color: UI.inkSoft }}>
+              Set aside one day, and get a month of posts ready to go.
+            </p>
+          </div>
+          {monthNav}
+          {errorBox}
+          <ContentDay
+            key={monthKey}
+            month={monthKey}
+            monthLabel={monthLabel}
+            posts={posts}
+            todayKey={todayKey}
+            loading={loading}
+            canCreate={(post) => !!HANDOFF_TOOL[post.category]}
+            onCreate={openInTool}
+          >
+            {planActions}
+            {autofillNoteBox}
+            {suggestionBar}
+            {suggestedPosts.map((post) => (
+              <div key={post.id}>
+                <div className="font-body text-xs font-semibold mt-3" style={{ color: UI.inkSoft }}>{formatDay(post.date, todayKey).num}</div>
+                <PostRow post={post} {...rowHandlers} />
+              </div>
+            ))}
+          </ContentDay>
+        </main>
+        {postModal}
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-dvh" style={{ background: UI.page, color: UI.ink }}>
@@ -590,36 +752,8 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
 
         <RotatingTip tips={PLANNER_TIPS} storageKey="postkey.tip.planner" />
 
-        <div className="flex items-center justify-center gap-2 mb-4 sm:mb-6">
-          <button type="button" onClick={() => goToMonth(addMonths(focusMonth, -1))} className="press-fx flex items-center justify-center rounded-lg" style={{ border: `2px solid ${UI.ink}`, width: 44, height: 44 }} aria-label="Previous month">
-            <ChevronLeft size={16} color={UI.ink} />
-          </button>
-          <h2 className="font-body text-sm font-semibold text-center" style={{ minWidth: "9rem" }} aria-live="polite">
-            {focusMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
-          </h2>
-          <button type="button" onClick={() => goToMonth(addMonths(focusMonth, 1))} className="press-fx flex items-center justify-center rounded-lg" style={{ border: `2px solid ${UI.ink}`, width: 44, height: 44 }} aria-label="Next month">
-            <ChevronRight size={16} color={UI.ink} />
-          </button>
-          {!isCurrentMonth && (
-            <button
-              type="button"
-              onClick={() => goToMonth(new Date(today.getFullYear(), today.getMonth(), 1))}
-              className="press-fx font-body text-xs font-bold px-3 rounded-lg"
-              style={{ minHeight: 44, color: ACCENT, border: `1.5px solid ${UI.line}` }}
-            >
-              Today
-            </button>
-          )}
-        </div>
-
-        {error && (
-          <div role="alert" className="flex items-start gap-2 rounded-lg p-3 mb-4 font-body text-sm" style={{ background: mixWithWhite("#C0392B", 0.9), color: "#C0392B" }}>
-            <span className="flex-1">{error}</span>
-            <button onClick={() => setError("")} className="press-fx flex items-center justify-center flex-shrink-0" style={{ width: 44, height: 44, margin: "-12px -12px -12px 0" }} aria-label="Dismiss error">
-              <X size={14} />
-            </button>
-          </div>
-        )}
+        {monthNav}
+        {errorBox}
 
         {/* View toggle */}
         <div className="flex rounded-lg p-1 mb-4" style={{ background: UI.stone, border: `2px solid ${UI.ink}` }} role="tablist">
@@ -676,6 +810,8 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
           )}
         </div>
 
+        {monthKey >= todayKey.slice(0, 7) && <ContentDayCard onStart={() => toggleContentDay(true)} />}
+
         {/* Upcoming holidays — the ones with nothing planned yet, since a
             holiday already covered isn't a prompt to act on. */}
         {nextHolidays.length > 0 && (
@@ -712,58 +848,9 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
         )}
 
         {/* Actions */}
-        <div className="flex items-center gap-3.5 mb-2">
-          <button
-            onClick={() => openNewPost(selected?.date && selected.date >= todayKey ? selected.date : todayKey)}
-            className="press-fx flex-1 rounded-lg font-body text-sm font-bold transition"
-            style={{ minHeight: 44, background: ACCENT, color: WHITE, border: `2.5px solid ${UI.ink}`, boxShadow: `3px 3px 0 ${UI.ink}` }}
-          >
-            + Plan a post
-          </button>
-          <button
-            onClick={runAutofill}
-            disabled={autofillLoading || openDaysCount === 0}
-            className="press-fx flex items-center justify-center gap-1 font-body text-sm font-semibold whitespace-nowrap disabled:opacity-50 px-1"
-            style={{ color: ACCENT, minHeight: 44 }}
-            title="Adds about 3 suggested posts a week to open days, mixed across categories — nothing is planned until you confirm each one"
-          >
-            <Sparkles size={14} />
-            {autofillLoading ? "Filling…" : "Auto-fill month"}
-          </button>
-        </div>
-
-        {autofillNote && (
-          <div className="flex items-start gap-2 rounded-lg p-3 mb-4" role="status" style={{ background: mixWithWhite(ACCENT, 0.93), border: `1px solid ${mixWithWhite(ACCENT, 0.5)}` }}>
-            <Info size={15} className="flex-shrink-0 mt-0.5" style={{ color: ACCENT }} />
-            <p className="font-body text-xs leading-relaxed flex-1" style={{ color: UI.ink }}>{autofillNote}</p>
-            <button onClick={() => setAutofillNote("")} className="press-fx flex items-center justify-center flex-shrink-0" style={{ color: UI.inkSoft, width: 44, height: 44, margin: "-12px -12px -12px 0" }} aria-label="Dismiss">
-              <X size={13} />
-            </button>
-          </div>
-        )}
-
-        {!loading && suggestedCount > 0 && (
-          <div className="flex items-center gap-2 mb-4 flex-wrap">
-            <span className="font-body text-xs font-semibold flex-1 whitespace-nowrap" style={{ color: UI.inkSoft }}>
-              {suggestedCount} suggestion{suggestedCount === 1 ? "" : "s"}
-            </span>
-            <button type="button" onClick={confirmAllSuggested} disabled={bulkBusy} className="press-fx inline-flex items-center gap-1 font-body text-xs font-bold rounded-md px-3 disabled:opacity-50" style={{ minHeight: 44, background: ACCENT, color: WHITE }}>
-              <Check size={13} /> Confirm all
-            </button>
-            {clearablePosts.length > 0 && (
-              <button
-                type="button"
-                onClick={clearAllSuggested}
-                onBlur={() => setClearArmed(false)}
-                disabled={bulkBusy}
-                className="press-fx font-body text-xs font-bold rounded-md px-3 disabled:opacity-50"
-                style={{ minHeight: 44, border: `1px solid ${clearArmed ? "#C0392B" : UI.line}`, color: clearArmed ? "#C0392B" : UI.ink, background: UI.card }}
-              >
-                {clearArmed ? `Tap again to clear ${clearablePosts.length}` : "Clear all"}
-              </button>
-            )}
-          </div>
-        )}
+        {planActions}
+        {autofillNoteBox}
+        {suggestionBar}
 
         {loading ? (
           <p className="font-body text-sm" style={{ color: UI.inkSoft }}>Loading…</p>
@@ -913,16 +1000,7 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
         ))}
       </main>
 
-      {editing && (
-        <PostModal
-          editing={editing}
-          setEditing={setEditing}
-          onSave={savePost}
-          onDelete={editing.id ? deletePost : null}
-          onCreatePost={HANDOFF_TOOL[editing.category] ? createPostInTool : null}
-          onClose={() => setEditing(null)}
-        />
-      )}
+      {postModal}
 
       {editingRecurring && (
         <RecurringTopicModal

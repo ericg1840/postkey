@@ -9,7 +9,8 @@ pick a layout, and export a finished image ready to post.
 - **Local** — community and lifestyle posts: local spotlights, market stats,
   testimonials, tips, checklists, quotes, this-or-that
 - **Planner** — agenda, week and month views for deciding what to post and
-  when, with saved ideas, recurring topics and auto-fill suggestions
+  when, with saved ideas, recurring topics and auto-fill suggestions, plus
+  Content Day: a photo shot list and post queue for doing a month in one sitting
 - **Captions** — generated listing descriptions
 - **Bio** — a public link-in-bio page at `/u/<handle>`
 
