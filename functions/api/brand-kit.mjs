@@ -40,6 +40,8 @@ export async function onRequestPut({ request, env }) {
   const officePhone = text(body.officePhone, 40);
   const website = text(body.website, 300);
   const licenseNumber = text(body.licenseNumber, 60);
+  // A tab loaded before this field existed doesn't send it: keep what's stored.
+  const agentTitle = text(body.agentTitle, 60, null);
   const accentColor = text(body.accentColor, 40, "#E0298C");
   const scriptFont = text(body.scriptFont, 60, "Dancing Script");
   // Only strings: anything else would skip the size check above.
@@ -56,6 +58,7 @@ export async function onRequestPut({ request, env }) {
   await db.sql`
     UPDATE brand_kits SET
       agent_name = ${agentName},
+      agent_title = COALESCE(${agentTitle}, agent_title),
       agent_phone = ${agentPhone},
       agent_email = ${agentEmail},
       brokerage_name = ${brokerageName},

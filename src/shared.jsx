@@ -543,6 +543,9 @@ export function drawContactBand(ctx, w, bandY, bandH, form, headshot, logo, show
 
   ctx.textAlign = "left";
 
+  // With a title line under the name, everything else sits a little tighter.
+  const title = String(form.agentTitle || "").trim();
+
   // A long name (e.g. "Billy Jo Salkowski") shrunk to fit one line reads as
   // cramped, tiny text. Wrap onto a second line instead once it would have
   // to shrink past a legible floor, nudging the rest of the band down to
@@ -574,7 +577,9 @@ export function drawContactBand(ctx, w, bandY, bandH, form, headshot, logo, show
   }
   const wrappedName = nameLines.length > 1;
   const nameLineH = nameSize * 1.05;
-  const nameY = bandY + bandH * 0.32 - (wrappedName ? nameLineH * 0.4 : 0);
+  const nameY = title
+    ? bandY + bandH * (wrappedName ? 0.19 : 0.25)
+    : bandY + bandH * 0.32 - (wrappedName ? nameLineH * 0.4 : 0);
   ctx.fillStyle = contactTextColor;
   nameLines.forEach((line, i) => ctx.fillText(line, textStartX, nameY + i * nameLineH));
   // The license number sits beside the name it belongs to. When there's no
@@ -589,18 +594,29 @@ export function drawContactBand(ctx, w, bandY, bandH, form, headshot, logo, show
     ctx.fillText(license, licenseX, nameY);
   }
   const nameBottomY = nameY + (nameLines.length - 1) * nameLineH;
-  // How far to push the contact/broker/office lines down to make room for
-  // the wrapped second line, without shoving the last line past the band.
-  const extraOffset = wrappedName ? nameLineH * 0.45 : 0;
+  let ruleY = nameBottomY + bandH * 0.075;
+  if (title) {
+    const titleY = nameBottomY + bandH * 0.12;
+    fitFont(title, 600, bandH * 0.095);
+    ctx.fillStyle = mutedColor;
+    ctx.fillText(title, textStartX, titleY);
+    ruleY = titleY + bandH * 0.055;
+  }
 
   ctx.strokeStyle = form.accentColor;
   ctx.lineWidth = Math.max(2, w * 0.0035);
   ctx.beginPath();
-  ctx.moveTo(textStartX, nameBottomY + bandH * 0.075);
-  ctx.lineTo(textStartX + w * 0.055, nameBottomY + bandH * 0.075);
+  ctx.moveTo(textStartX, ruleY);
+  ctx.lineTo(textStartX + w * 0.055, ruleY);
   ctx.stroke();
 
-  const contactY = bandY + bandH * 0.55 + extraOffset;
+  // Where the contact, brokerage and office lines sit. A wrapped name or a
+  // title line pushes them down without shoving the last one past the band.
+  const extraOffset = wrappedName ? nameLineH * 0.45 : 0;
+  const rows = title
+    ? (wrappedName ? [0.66, 0.81, 0.94] : [0.6, 0.77, 0.92]).map((f) => bandY + bandH * f)
+    : [0.55, 0.76, 0.9].map((f) => bandY + bandH * f + extraOffset);
+  const contactY = rows[0];
   const contactSize = bandH * 0.11;
   const sep = "   •   ";
   if (form.agentPhone && form.agentEmail) {
@@ -630,7 +646,7 @@ export function drawContactBand(ctx, w, bandY, bandH, form, headshot, logo, show
   if (brokerLine) {
     fitFont(brokerLine, 700, bandH * 0.115);
     ctx.fillStyle = contactTextColor;
-    ctx.fillText(brokerLine, textStartX, bandY + bandH * 0.76 + extraOffset);
+    ctx.fillText(brokerLine, textStartX, rows[1]);
   }
 
   const officeParts = license && !licenseByName ? [license] : [];
@@ -640,7 +656,7 @@ export function drawContactBand(ctx, w, bandY, bandH, form, headshot, logo, show
   if (officeLine) {
     fitFont(officeLine, 500, bandH * 0.09);
     ctx.fillStyle = mutedColor;
-    ctx.fillText(officeLine, textStartX, bandY + bandH * 0.9 + extraOffset);
+    ctx.fillText(officeLine, textStartX, rows[2]);
   }
 }
 

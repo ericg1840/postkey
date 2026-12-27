@@ -151,8 +151,10 @@ function drawAgentRow(ctx, { w, top, bottom, m, u, r, slope, form, photo2, heads
   const maxW = (photo2.img ? w - m * 0.6 : w * 0.965 - slope * rowH) - textX;
   const big = photo2.img ? 1 : 1.25;
   const license = licenseText(form);
+  const title = String(form.agentTitle || "").trim();
   stack(ctx, [
     { fit: form.agentName ? fitBlock(ctx, form.agentName, { font: MONT(800), size: u * 0.032 * big, maxW }) : null, color: INK },
+    { fit: title ? fitBlock(ctx, title, { font: SANS(600), size: u * 0.022 * big, maxW, maxLines: 1 }) : null, color: UI.inkSoft },
     { fit: form.agentPhone ? fitBlock(ctx, form.agentPhone, { font: MONT(700), size: u * 0.032 * big, maxW, maxLines: 1 }) : null, color: INK },
     { fit: license ? fitBlock(ctx, license, { font: SANS(600), size: u * 0.022 * big, maxW, maxLines: 1 }) : null, color: UI.inkSoft },
   ], textX, top, bottom, "left", u * 0.008);

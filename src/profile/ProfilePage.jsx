@@ -747,6 +747,7 @@ function Field({ label, ...props }) {
 export function BrandSection({ brandKit, saveBrandKit }) {
   const [data, setData] = useState(() => ({
     agentName: brandKit?.agentName || "",
+    agentTitle: brandKit?.agentTitle || "",
     agentPhone: brandKit?.agentPhone || "",
     agentEmail: brandKit?.agentEmail || "",
     brokerageName: brandKit?.brokerageName || "",
@@ -791,7 +792,8 @@ export function BrandSection({ brandKit, saveBrandKit }) {
           <UploadBox label="LOGO" icon={Building2} state={logo} hint="Brokerage logo" />
         </div>
         <HeadshotAdjuster headshot={headshot} onChange={() => setStatus("idle")} />
-        <Field label="AGENT NAME" value={data.agentName} onChange={update("agentName")} placeholder="Jane Doe, Realtor" />
+        <Field label="AGENT NAME" value={data.agentName} onChange={update("agentName")} placeholder="Jane Doe" />
+        <Field label="TITLE LINE" value={data.agentTitle} onChange={update("agentTitle")} maxLength={60} placeholder="REALTOR® | 20 Years of Experience" />
         <Field label="CELL PHONE" value={data.agentPhone} onChange={update("agentPhone")} placeholder="(555) 123-4567" />
         <Field label="EMAIL" value={data.agentEmail} onChange={update("agentEmail")} placeholder="you@example.com" />
         <Field label="WEBSITE" value={data.website} onChange={update("website")} placeholder="yourname.com" />

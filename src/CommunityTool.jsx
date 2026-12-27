@@ -308,6 +308,7 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
       ...DEFAULTS,
       ...nextHolidayFields(toDateKey(new Date())),
       agentName,
+      agentTitle: brandKit?.agentTitle ?? "",
       agentPhone: brandKit?.agentPhone ?? "",
       agentEmail: brandKit?.agentEmail ?? "",
       brokerageName: brandKit?.brokerageName ?? "",

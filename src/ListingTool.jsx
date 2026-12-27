@@ -393,6 +393,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
     return {
       ...DEFAULTS,
       agentName,
+      agentTitle: brandKit?.agentTitle ?? "",
       agentPhone: brandKit?.agentPhone ?? "",
       agentEmail: brandKit?.agentEmail ?? "",
       brokerageName: brandKit?.brokerageName ?? "",
@@ -998,7 +999,10 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
     const nameText = form.agentName.toUpperCase();
     const nameFont = (size) => `700 ${size}px "Playfair Display", serif`;
     const nameAreaTop = hasHeadshot ? bandY + circleD / 2 : bandY;
-    const nameAreaH = bandY + contactH - nameAreaTop;
+    // The title line, when there is one, takes the foot of the name's space.
+    const title = String(form.agentTitle || "").trim();
+    const titleH = title ? contactH * 0.14 : 0;
+    const nameAreaH = bandY + contactH - nameAreaTop - titleH;
     let nameSize = Math.min(contactH * 0.26, nameAreaH * 0.62);
     const minOneLine = contactH * 0.15;
     ctx.font = nameFont(nameSize);
@@ -1033,6 +1037,13 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     nameLines.forEach((line, i) => ctx.fillText(line, nameX, nameY0 + i * nameLineH));
+    if (title) {
+      ctx.font = `600 ${contactH * 0.08}px "Montserrat", sans-serif`;
+      shrinkToFit(title, nameSpace);
+      const halfTitle = ctx.measureText(title).width / 2;
+      ctx.fillStyle = mutedColor;
+      ctx.fillText(title, Math.min(Math.max(circleCX, leftLimit + halfTitle), rightLimit - halfTitle), nameAreaTop + nameAreaH + titleH * 0.3);
+    }
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
   };
