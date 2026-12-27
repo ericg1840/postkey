@@ -72,6 +72,13 @@ describe("holiday posts", () => {
     assert.deepEqual(newPostFor("2026-12-30", []), { date: "2026-12-30", title: "", category: "listing" });
   });
 
+  test("either of two holidays sharing a day can be planned", () => {
+    const post = newPostFor("2026-10-12", [], "Indigenous Peoples' Day");
+    assert.equal(post.title, "Indigenous Peoples' Day");
+    assert.equal(withCategory(post, "listing").title, "");
+    assert.equal(withDate(post, "2026-10-31").title, "Halloween");
+  });
+
   test("changing category fills in or clears only the holiday's own name", () => {
     assert.equal(withCategory(nye, "listing").title, "");
     assert.equal(withCategory({ ...nye, title: "", category: "listing" }, "holiday").title, "New Year's Eve");

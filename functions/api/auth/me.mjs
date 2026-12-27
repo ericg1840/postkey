@@ -29,6 +29,7 @@ export async function onRequestGet({ request, env }) {
           officePhone: kit.office_phone,
           website: kit.website,
           licenseNumber: kit.license_number,
+          showLicenseOnPosts: !!kit.show_license_on_posts,
           accentColor: kit.accent_color,
           scriptFont: kit.script_font,
           headshotUrl: kit.headshot_url,

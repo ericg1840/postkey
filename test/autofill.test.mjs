@@ -175,6 +175,12 @@ describe("planSuggestions", () => {
     assert.ok(!out.some((s) => s.date === "2026-11-26" || s.title === "Thanksgiving"));
   });
 
+  test("two holidays sharing a day get one post between them", () => {
+    const onDay = (existing) => planSuggestions({ ...base, existing }).filter((s) => s.date === "2026-10-12").map((s) => s.title);
+    assert.deepEqual(onDay([]), ["Columbus Day"]);
+    assert.deepEqual(onDay([{ date: "2026-10-09", title: "Indigenous Peoples' Day" }]), []);
+  });
+
   test("an idea the agent dated for a holiday is that day's post", () => {
     const ideas = [{ id: 9, title: "Turkey drive", category: "community", targetDate: "2026-11-26" }];
     const out = planSuggestions({ ...base, month: "2026-11", today: "2026-11-01", ideas });

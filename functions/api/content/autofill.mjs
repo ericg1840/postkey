@@ -2,7 +2,7 @@ import { requireUser } from "../../_lib/session.mjs";
 import { json } from "../../_lib/auth.mjs";
 import { hasRoomForPost, PLAN_FULL } from "../../_lib/limits.mjs";
 import { isLibraryIdea, shuffledIdeas } from "../../../src/lib/postIdeas.mjs";
-import { holidaysByDate } from "../../../src/lib/holidays.mjs";
+import { holidaysByDate, holidaysOn } from "../../../src/lib/holidays.mjs";
 import { holidayPostFor } from "../../../src/lib/holidayGreetings.mjs";
 
 // Suggestions per week of open days. Three a week, with the agent's own posts
@@ -70,8 +70,9 @@ export function planSuggestions({ month, today, existing, ideas = [], recentList
   for (const date of openDays) {
     const title = holidays.get(date);
     // Already planned on another day this month (a Christmas post on the
-    // 23rd, say): the holiday itself just stays open.
-    if (!title || takenDates.has(date) || covered.has(title)) continue;
+    // 23rd, say): the holiday itself just stays open. When two share a day,
+    // a post for either covers it, so the day never gets one of each.
+    if (!title || takenDates.has(date) || holidaysOn(date).some((h) => covered.has(h))) continue;
     add({ date, title, category: "holiday", source: "autofill", ideaId: null });
   }
 

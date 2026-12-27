@@ -45,7 +45,7 @@ test("leap-year February clamps to the 29th", async () => {
 test("a topic steps off a holiday, to the next day or back at the month's end", () => {
   assert.equal(recurringDays("2026-11")[10], 12, "Veterans Day moves to the 12th");
   assert.equal(recurringDays("2026-12")[30], 30, "New Year's Eve has no next day this month");
-  assert.equal(recurringDays("2026-12")[24], 26);
+  assert.equal(recurringDays("2026-12")[24], 27, "steps past Christmas and Kwanzaa");
   assert.equal(recurringDays("2026-12")[9], 10, "ordinary days stay put");
   assert.equal(recurringDays("2026-06").length, 31);
 });
