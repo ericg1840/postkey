@@ -59,6 +59,8 @@ CREATE TABLE brand_kits (
   website TEXT NOT NULL DEFAULT '',
   license_number TEXT NOT NULL DEFAULT '',
   show_license_on_posts BOOLEAN NOT NULL DEFAULT false,
+  -- Optional line under the agent's name on posts.
+  agent_title TEXT NOT NULL DEFAULT '',
   accent_color TEXT NOT NULL DEFAULT '#E0298C',
   script_font TEXT NOT NULL DEFAULT 'Dancing Script',
   onboarded BOOLEAN NOT NULL DEFAULT false,

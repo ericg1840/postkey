@@ -180,8 +180,9 @@ function drawContactSlide(ctx, { w, h, form, theme, headshot }) {
   const line = fitBlock(ctx, form.closingLine.trim() || defaultClosingLine(form.template), { font: theme.caps ? SERIF(700) : theme.title, size: u * 0.064, maxW });
   const name = form.agentName ? fitBlock(ctx, form.agentName, { font: MONT(800), size: u * 0.036, maxW, maxLines: 1 }) : null;
   const phone = form.agentPhone ? fitBlock(ctx, form.agentPhone, { font: MONT(700), size: u * 0.042, maxW, maxLines: 1 }) : null;
+  const title = String(form.agentTitle || "").trim() ? fitBlock(ctx, form.agentTitle.trim(), { font: SANS(600), size: u * 0.026, maxW, maxLines: 1 }) : null;
   const gap = u * 0.026;
-  let y = (h - (d ? d + gap * 1.5 : 0) - line.height - (name ? name.height + gap * 1.5 : 0) - (phone ? phone.height + gap * 0.4 : 0)) / 2;
+  let y = (h - (d ? d + gap * 1.5 : 0) - line.height - (name ? name.height + gap * 1.5 : 0) - (title ? title.height + gap * 0.4 : 0) - (phone ? phone.height + gap * 0.4 : 0)) / 2;
   if (d) {
     drawHeadshotCircle(ctx, headshot.img, w / 2, y + d / 2, d, headshot.frame);
     ctx.beginPath();
@@ -194,6 +195,7 @@ function drawContactSlide(ctx, { w, h, form, theme, headshot }) {
   drawBlock(ctx, line, w / 2, y, ink, "center");
   y += line.height + gap * 1.5;
   if (name) { drawBlock(ctx, name, w / 2, y, soft, "center"); y += name.height + gap * 0.4; }
+  if (title) { drawBlock(ctx, title, w / 2, y, soft, "center"); y += title.height + gap * 0.4; }
   if (phone) drawBlock(ctx, phone, w / 2, y, form.accentColor, "center");
 }
 

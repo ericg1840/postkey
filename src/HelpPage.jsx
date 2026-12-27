@@ -74,7 +74,7 @@ export function HelpPage({ onSwitchTool, onGoHome }) {
           <FaqItem question="How do I update my phone number or other contact info?">
             <Ol>
               <li>Go to <strong>Profile → Brand</strong>.</li>
-              <li>Update <strong>Cell Phone</strong>, <strong>Email</strong>, <strong>Website</strong>, <strong>Brokerage</strong>, <strong>Office City</strong>, <strong>Office Phone</strong>, or <strong>License Number</strong> in the form fields.</li>
+              <li>Update <strong>Title Line</strong> (shown under your name on posts), <strong>Cell Phone</strong>, <strong>Email</strong>, <strong>Website</strong>, <strong>Brokerage</strong>, <strong>Office City</strong>, <strong>Office Phone</strong>, or <strong>License Number</strong> in the form fields.</li>
               <li>Click <strong>Save brand settings</strong>.</li>
             </Ol>
             <p>The preview on the right updates live so you can check how it'll look before saving.</p>

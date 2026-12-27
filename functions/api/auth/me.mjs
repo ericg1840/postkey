@@ -22,6 +22,7 @@ export async function onRequestGet({ request, env }) {
     brandKit: kit
       ? {
           agentName: kit.agent_name,
+          agentTitle: kit.agent_title,
           agentPhone: kit.agent_phone,
           agentEmail: kit.agent_email,
           brokerageName: kit.brokerage_name,
