@@ -73,6 +73,12 @@ const HOLIDAYS = [
   { name: "New Year's Eve", on: (y) => new Date(y, 11, 31) },
 ];
 
+const HOLIDAY_NAMES = new Set(HOLIDAYS.map((h) => h.name));
+
+export function isHolidayName(title) {
+  return HOLIDAY_NAMES.has(title);
+}
+
 export function holidaysForYear(year) {
   return HOLIDAYS.map((h) => ({ name: h.name, date: toDateKey(h.on(year)) })).sort((a, b) =>
     a.date < b.date ? -1 : a.date > b.date ? 1 : 0,

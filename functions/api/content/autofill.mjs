@@ -2,6 +2,7 @@ import { requireUser } from "../../_lib/session.mjs";
 import { json } from "../../_lib/auth.mjs";
 import { hasRoomForPost, PLAN_FULL } from "../../_lib/limits.mjs";
 import { isLibraryIdea, shuffledIdeas } from "../../../src/lib/postIdeas.mjs";
+import { holidaysByDate } from "../../../src/lib/holidays.mjs";
 
 // Suggestions per week of open days. Three a week, with the agent's own posts
 // on top, lands in the 3-5 a week the Planner's tips recommend.
@@ -20,7 +21,9 @@ export function listingSubject(title) {
 // database. In order of preference, since the agent's own material beats a
 // generic prompt:
 //   1. Saved ideas with a target date on an open day this month go on that day.
-//   2. The remaining picks, spread evenly over the open days, take in turn:
+//   2. Every other open holiday gets a post for that holiday, and nothing else
+//      is ever put on it.
+//   3. The remaining picks, spread evenly over the open days, take in turn:
 //      saved ideas without a date (oldest first), a follow-up on a recent
 //      listing, then random prompts from the idea library, mixed across its
 //      categories — skipping any title already on the month.
@@ -59,6 +62,15 @@ export function planSuggestions({ month, today, existing, ideas = [], recentList
     add({ date: idea.targetDate, title: idea.title, category: idea.category, source: "idea", ideaId: idea.id });
   }
 
+  const holidays = holidaysByDate(year);
+  for (const date of openDays) {
+    const title = holidays.get(date);
+    // Already planned on another day this month (a Christmas post on the
+    // 23rd, say): the holiday itself just stays open.
+    if (!title || takenDates.has(date) || takenTitles.has(title.toLowerCase())) continue;
+    add({ date, title, category: "community", source: "autofill", ideaId: null });
+  }
+
   const queue = [];
   for (const idea of ideas) {
     if (!usedIdeas.has(idea.id) && !idea.targetDate) {
@@ -78,8 +90,8 @@ export function planSuggestions({ month, today, existing, ideas = [], recentList
   }
   queue.push(...shuffledIdeas({ recentTitles, random }).map((s) => ({ ...s, source: "autofill" })));
 
-  const remaining = openDays.filter((d) => !takenDates.has(d));
-  const count = Math.min(target - out.length, remaining.length);
+  const remaining = openDays.filter((d) => !takenDates.has(d) && !holidays.has(d));
+  const count = Math.max(0, Math.min(target - out.length, remaining.length));
   for (let i = 0; i < count; i++) {
     let next;
     while ((next = queue.shift()) && takenTitles.has(next.title.toLowerCase()));

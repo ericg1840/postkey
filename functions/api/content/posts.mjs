@@ -4,6 +4,7 @@ import { logEvent } from "../../_lib/activity.mjs";
 import { sendErrorAlert } from "../../_lib/alerts.mjs";
 import { hasRoomForPost, isPlannableMonth, PLAN_FULL } from "../../_lib/limits.mjs";
 import { PLAN_CATEGORY_KEYS } from "../../../src/lib/postIdeas.mjs";
+import { recurringDays } from "../../../src/lib/planner.mjs";
 
 const CATEGORIES = new Set(PLAN_CATEGORY_KEYS);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -11,8 +12,9 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // Materializes each active recurring topic into a suggested post for the
 // requested month — run the first time someone looks at that month rather
 // than on a cron, since there's no scheduler wired up for this Worker.
-// day_of_month is clamped to the month's actual last day (the 31st in
-// February lands on the 28th/29th) rather than being skipped.
+// recurringDays() clamps to the month's actual last day (the 31st in
+// February lands on the 28th/29th) and steps off holidays, rather than
+// skipping the topic.
 //
 // One statement: claim (topic, month) in content_recurring_generated, and
 // insert a post only for the claims that were new. Deciding by the ledger
@@ -20,8 +22,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // moved suggestion from being regenerated, and the primary key on the ledger
 // is what keeps two simultaneous views from each inserting a copy.
 export async function generateRecurringPosts(db, userId, month) {
-  const [year, mo] = month.split("-").map(Number);
-  const daysInMonth = new Date(year, mo, 0).getDate();
+  const days = recurringDays(month);
 
   await db.sql`
     WITH claimed AS (
@@ -33,7 +34,7 @@ export async function generateRecurringPosts(db, userId, month) {
     )
     INSERT INTO content_posts (user_id, date, title, category, status, source, recurring_topic_id)
     SELECT ${userId},
-           ${month} || '-' || lpad(LEAST(t.day_of_month, ${daysInMonth})::text, 2, '0'),
+           ${month} || '-' || lpad((${days}::int[])[t.day_of_month]::text, 2, '0'),
            t.title, t.category, 'suggested', 'recurring', t.id
       FROM claimed c
       JOIN content_recurring_topics t ON t.id = c.topic_id

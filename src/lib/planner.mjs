@@ -1,3 +1,5 @@
+import { holidaysByDate } from "./holidays.mjs";
+
 // Pure helpers for the Planner (src/ContentCalendar.jsx), kept out of the
 // component so they can be tested without a DOM.
 
@@ -43,6 +45,24 @@ export function formatDateRange(fromIso, toIso) {
 }
 
 function pad2(n) { return String(n).padStart(2, "0"); }
+
+// Where each day of the month (index 0 is the 1st, always 31 entries) puts a
+// recurring topic. Days past the end of a short month use its last day, and a
+// holiday is left to its own post: the topic moves to the next day that isn't
+// one, or the day before when the month runs out.
+export function recurringDays(monthKey) {
+  const [year, mo] = monthKey.split("-").map(Number);
+  const last = new Date(year, mo, 0).getDate();
+  const holidays = holidaysByDate(year);
+  const isHoliday = (d) => holidays.has(`${monthKey}-${pad2(d)}`);
+  return Array.from({ length: 31 }, (_, i) => {
+    const wanted = Math.min(i + 1, last);
+    let day = wanted;
+    while (day <= last && isHoliday(day)) day++;
+    if (day > last) for (day = wanted; isHoliday(day);) day--;
+    return day;
+  });
+}
 
 // The month's calendar grid as Sunday-first weeks: each week is seven date
 // keys, with null for the days that belong to the neighbouring months. The

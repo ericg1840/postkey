@@ -3,7 +3,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, Sparkles, Info, X, Pencil, Tras
   HeartHandshake, Heart, Landmark, Clover, Egg, Flower2, Flag, Trophy, Star, Rocket, Hammer, Ghost, Medal, Drumstick, TreePine, Wine } from "lucide-react";
 import { UI, ACCENT, WHITE, mixWithWhite, TopNav, writePostHandoff, RotatingTip } from "./shared.jsx";
 import { PLANNER_TIPS } from "./lib/tips.mjs";
-import { holidaysByDate, upcomingHolidays } from "./lib/holidays.mjs";
+import { holidaysByDate, isHolidayName, upcomingHolidays } from "./lib/holidays.mjs";
 import { groupAgendaDays, formatDateRange, monthWeeks, weekIndexOf } from "./lib/planner.mjs";
 import { IDEA_GROUPS, PLAN_CATEGORY_KEYS, randomIdea } from "./lib/postIdeas.mjs";
 import { useAuth, api } from "./auth/AuthContext.jsx";
@@ -643,7 +643,7 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
         disabled={autofillLoading || openDaysCount === 0}
         className="press-fx flex items-center justify-center gap-1 font-body text-sm font-semibold whitespace-nowrap disabled:opacity-50 px-1"
         style={{ color: ACCENT, minHeight: 44 }}
-        title="Adds about 3 suggested posts a week to open days, mixed across categories — nothing is planned until you confirm each one"
+        title="Adds about 3 suggested posts a week to open days, mixed across categories, with holidays kept for their own post — nothing is planned until you confirm each one"
       >
         <Sparkles size={14} />
         {autofillLoading ? "Filling…" : "Auto-fill month"}
@@ -1058,6 +1058,12 @@ function AgendaDay({ day, todayKey, onAdd, handlers, dnd, bare = false }) {
   );
 }
 
+// A holiday's own post has no alternative to swap to: anything else would put
+// an unrelated post on the holiday.
+function canSwap(post) {
+  return post.source === "autofill" && !isHolidayName(post.title);
+}
+
 function PostRow({ post, draggable, onConfirm, onDismiss, onSwap, onEdit, onTogglePosted }) {
   const color = CATEGORIES[post.category]?.color || UI.inkSoft;
   const drag = draggable ? { ...postDragProps(post), style: { cursor: "grab" } } : {};
@@ -1078,7 +1084,7 @@ function PostRow({ post, draggable, onConfirm, onDismiss, onSwap, onEdit, onTogg
           </div>
           <div className="flex gap-1.5 mt-1.5">
             <button onClick={() => onConfirm(post.id)} className="press-fx font-body text-xs font-bold rounded-md px-2.5" style={{ minHeight: 44, background: ACCENT, color: WHITE }}>Confirm</button>
-            {post.source === "autofill" && (
+            {canSwap(post) && (
               <button onClick={() => onSwap(post)} className="press-fx inline-flex items-center gap-1 font-body text-xs font-bold rounded-md px-2.5" style={{ minHeight: 44, border: `1px solid ${UI.line}`, color: UI.ink, background: UI.card }} title="Swap for another idea in this category">
                 <Shuffle size={12} /> Swap
               </button>
@@ -1358,7 +1364,7 @@ function WeekCard({ post, draggable, onConfirm, onDismiss, onSwap, onEdit, onTog
             <button type="button" onClick={() => onConfirm(post.id)} className="press-fx flex items-center justify-center rounded" style={{ ...iconButton, color: WHITE, background: ACCENT }} aria-label="Confirm suggestion" title="Confirm">
               <Check size={14} />
             </button>
-            {post.source === "autofill" && (
+            {canSwap(post) && (
               <button type="button" onClick={() => onSwap(post)} className="press-fx flex items-center justify-center rounded" style={{ ...iconButton, color: UI.inkSoft }} aria-label="Swap for another idea" title="Swap for another idea">
                 <Shuffle size={13} />
               </button>
@@ -1486,7 +1492,7 @@ function RecurringTopicModal({ editing, setEditing, onSave, onClose }) {
             onChange={(e) => setEditing((f) => ({ ...f, dayOfMonth: e.target.value }))}
           />
           <span className="font-body text-xs mt-1 block" style={{ color: UI.inkSoft }}>
-            In shorter months, this lands on the last day instead.
+            In shorter months, this lands on the last day instead. If it falls on a holiday, it moves to the next day.
           </span>
         </label>
 
