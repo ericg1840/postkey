@@ -65,11 +65,14 @@ describe("listingSubject", () => {
 describe("planSuggestions", () => {
   const base = { month: "2026-10", today: "2026-10-01", existing: [] };
 
+  // A month with no holidays, so every suggestion comes from the library.
+  const quiet = { ...base, month: "2026-08", today: "2026-08-01" };
+
   test("with nothing of the agent's own, fills the month with about three library ideas a week", () => {
-    const out = planSuggestions(base);
+    const out = planSuggestions(quiet);
     assert.equal(out.length, 14);
-    assert.equal(out[0].date, "2026-10-01");
-    assert.ok(out.at(-1).date >= "2026-10-28", "reaches the end of the month");
+    assert.equal(out[0].date, "2026-08-01");
+    assert.ok(out.at(-1).date >= "2026-08-28", "reaches the end of the month");
     assert.equal(new Set(out.map((s) => s.date)).size, 14, "one per day");
     assert.equal(new Set(out.map((s) => s.title)).size, 14, "no repeats");
     assert.ok(out.every((s) => isLibraryIdea(s.title)));
@@ -77,7 +80,7 @@ describe("planSuggestions", () => {
   });
 
   test("mixes the categories evenly, never two of a kind in a row", () => {
-    const out = planSuggestions(base);
+    const out = planSuggestions(quiet);
     const counts = IDEA_GROUPS.map((g) => out.filter((s) => s.category === g.category).length);
     assert.ok(Math.min(...counts) >= 2 && Math.max(...counts) <= 3, counts.join());
     out.slice(1).forEach((s, i) => assert.notEqual(s.category, out[i].category));
@@ -154,6 +157,34 @@ describe("planSuggestions", () => {
     const titles = out.map((s) => s.title);
     assert.ok(!titles.some((t) => t.startsWith("Follow-up: 1 A St")));
     assert.ok(!titles.includes("Just sold"));
+  });
+
+  test("a holiday gets its own post and nothing else", () => {
+    const nov = { ...base, month: "2026-11", today: "2026-11-01" };
+    for (let i = 0; i < 20; i++) {
+      const out = planSuggestions(nov);
+      assert.deepEqual(out.filter((s) => s.date === "2026-11-11").map((s) => [s.title, s.category]), [["Veterans Day", "holiday"]]);
+      assert.deepEqual(out.filter((s) => s.date === "2026-11-26").map((s) => s.title), ["Thanksgiving"]);
+      assert.equal(out.length, 13, "holidays count toward the month's total");
+    }
+  });
+
+  test("a holiday already posted about on another day stays open", () => {
+    const existing = [{ date: "2026-11-24", title: "Happy Thanksgiving" }];
+    const out = planSuggestions({ ...base, month: "2026-11", today: "2026-11-01", existing });
+    assert.ok(!out.some((s) => s.date === "2026-11-26" || s.title === "Thanksgiving"));
+  });
+
+  test("two holidays sharing a day get one post between them", () => {
+    const onDay = (existing) => planSuggestions({ ...base, existing }).filter((s) => s.date === "2026-10-12").map((s) => s.title);
+    assert.deepEqual(onDay([]), ["Columbus Day"]);
+    assert.deepEqual(onDay([{ date: "2026-10-09", title: "Indigenous Peoples' Day" }]), []);
+  });
+
+  test("an idea the agent dated for a holiday is that day's post", () => {
+    const ideas = [{ id: 9, title: "Turkey drive", category: "community", targetDate: "2026-11-26" }];
+    const out = planSuggestions({ ...base, month: "2026-11", today: "2026-11-01", ideas });
+    assert.deepEqual(out.filter((s) => s.date === "2026-11-26").map((s) => s.title), ["Turkey drive"]);
   });
 
   test("returns nothing once the month is full", () => {

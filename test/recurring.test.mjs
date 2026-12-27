@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateRecurringPosts } from "../functions/api/content/posts.mjs";
+import { recurringDays } from "../src/lib/planner.mjs";
 
 function stubDb() {
   const calls = [];
@@ -32,11 +33,19 @@ test("scopes to the user's active topics and clamps to the month's length", asyn
   assert.match(text, /user_id = \? AND active = true/);
   assert.ok(values.includes(7));
   assert.ok(values.includes("2026-02"));
-  assert.ok(values.includes(28), "February 2026 has 28 days");
+  assert.equal(values.find(Array.isArray)[30], 28, "February 2026 has 28 days");
 });
 
 test("leap-year February clamps to the 29th", async () => {
   const db = stubDb();
   await generateRecurringPosts(db, 7, "2028-02");
-  assert.ok(db.calls[0].values.includes(29));
+  assert.equal(db.calls[0].values.find(Array.isArray)[30], 29);
+});
+
+test("a topic steps off a holiday, to the next day or back at the month's end", () => {
+  assert.equal(recurringDays("2026-11")[10], 12, "Veterans Day moves to the 12th");
+  assert.equal(recurringDays("2026-12")[30], 30, "New Year's Eve has no next day this month");
+  assert.equal(recurringDays("2026-12")[24], 27, "steps past Christmas and Kwanzaa");
+  assert.equal(recurringDays("2026-12")[9], 10, "ordinary days stay put");
+  assert.equal(recurringDays("2026-06").length, 31);
 });
