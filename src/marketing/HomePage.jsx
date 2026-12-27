@@ -62,73 +62,29 @@ function Reveal({ children, delay = 0, className = "", style }) {
   );
 }
 
-const SCENES = {
-  day: { sky: ["#7FB2E5", "#D7E9F6"], sun: "#FFF4D6", hill: "#9BB89A", lawn: ["#5E8C4E", "#2F5229"], glow: "#DCEBF5" },
-  dusk: { sky: ["#3B4A7A", "#F2A779"], sun: "#FFD9A8", hill: "#5E6B7D", lawn: ["#4B6440", "#1E2E1B"], glow: "#FFD27A" },
-  golden: { sky: ["#F6C68B", "#FBE8CF"], sun: "#FFF1D2", hill: "#C9B48A", lawn: ["#7C8F4A", "#3E4D24"], glow: "#FFE3A3" },
+// Listing photos for the sample posts (public/homes). `position` keeps the
+// front of the house in frame when a tall size crops the sides away.
+const PHOTOS = {
+  craftsman: { src: "/homes/craftsman.webp", position: "38% 50%" },
+  farmhouse: { src: "/homes/farmhouse.webp", position: "35% 50%" },
+  modern: { src: "/homes/modern.webp", position: "45% 50%" },
+  brick: { src: "/homes/brick.webp", position: "45% 50%" },
 };
 
-// A soft, flat illustration standing in for a listing photo — sky, trees,
-// lawn, and one of a few house shapes — so the sample posts read as real
-// listings without shipping stock photography.
-function ListingScene({ scene = "day", house = "classic", id }) {
-  const s = SCENES[scene];
-  const lit = scene === "dusk";
-  const win = lit ? s.glow : "#BFD9EC";
+// Decorative (empty alt): the post's own text already describes the listing.
+function ListingPhoto({ photo, eager }) {
+  const { src, position } = PHOTOS[photo];
   return (
-    <svg viewBox="0 0 400 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs>
-        <linearGradient id={`sky-${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={s.sky[0]} />
-          <stop offset="1" stopColor={s.sky[1]} />
-        </linearGradient>
-        <linearGradient id={`lawn-${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={s.lawn[0]} />
-          <stop offset="1" stopColor={s.lawn[1]} />
-        </linearGradient>
-      </defs>
-      <rect width="400" height="300" fill={`url(#sky-${id})`} />
-      <circle cx="320" cy="70" r="26" fill={s.sun} opacity="0.9" />
-      <path d="M0 190 Q 90 150 190 178 T 400 168 V 300 H 0 Z" fill={s.hill} opacity="0.7" />
-      {[-10, 40, 345, 395].map((x, i) => (
-        <circle key={i} cx={x} cy={190} r={i % 2 ? 34 : 42} fill={s.lawn[1]} opacity="0.85" />
-      ))}
-      <rect y="205" width="400" height="95" fill={`url(#lawn-${id})`} />
-
-      {house === "modern" && (
-        <g>
-          <rect x="96" y="128" width="208" height="86" fill="#F3F1EC" />
-          <rect x="150" y="96" width="132" height="40" fill="#E6E2DA" />
-          <rect x="86" y="122" width="228" height="8" fill="#3A3D44" />
-          <rect x="144" y="90" width="144" height="7" fill="#3A3D44" />
-          <rect x="110" y="146" width="70" height="44" fill={win} />
-          <rect x="196" y="146" width="56" height="44" fill={win} />
-          <rect x="164" y="106" width="104" height="22" fill={win} />
-          <rect x="266" y="150" width="24" height="64" fill="#6B4A36" />
-        </g>
-      )}
-      {house === "classic" && (
-        <g>
-          <polygon points="92,136 200,78 308,136" fill="#4A4D57" />
-          <rect x="108" y="134" width="184" height="80" fill="#F2EEE6" />
-          {[124, 168, 232, 262].map((x) => <rect key={x} x={x} y="150" width="22" height="26" fill={win} />)}
-          <rect x="188" y="164" width="26" height="50" fill="#6B4A36" />
-        </g>
-      )}
-      {house === "farmhouse" && (
-        <g>
-          <polygon points="96,140 152,96 208,140" fill="#2F3238" />
-          <polygon points="190,140 252,90 314,140" fill="#2F3238" />
-          <rect x="106" y="138" width="200" height="76" fill="#FAF8F3" />
-          <rect x="124" y="152" width="22" height="30" fill={win} />
-          <rect x="160" y="152" width="22" height="30" fill={win} />
-          <rect x="238" y="118" width="28" height="20" fill={win} />
-          <rect x="232" y="152" width="50" height="30" fill={win} />
-          <rect x="196" y="166" width="24" height="48" fill="#2F3238" />
-        </g>
-      )}
-      <polygon points="190,214 214,214 250,300 154,300" fill="#D9D3C7" opacity="0.85" />
-    </svg>
+    <img
+      src={src}
+      alt=""
+      width={1200}
+      height={675}
+      loading={eager ? "eager" : "lazy"}
+      decoding="async"
+      className="w-full h-full object-cover"
+      style={{ objectPosition: position }}
+    />
   );
 }
 
@@ -136,14 +92,14 @@ function ListingScene({ scene = "day", house = "classic", id }) {
 // dark stats card, then the brokerage contact strip. Sized in container
 // units (cqmin) the way the canvas sizes everything off its shorter side,
 // so the same component reads right at feed, story, and landscape shapes.
-function PostMock({ eyebrow, word1, word2, accent = PINK, scene, house, address, price, stats = ["4", "3", "2,840"], cta = "Tap for tour", aspect = "1 / 1", id }) {
+function PostMock({ eyebrow, word1, word2, accent = PINK, photo, eager, address, price, stats = ["4", "3", "2,840"], cta = "Tap for tour", aspect = "1 / 1" }) {
   return (
     <div
       className="relative overflow-hidden flex flex-col"
       style={{ aspectRatio: aspect, containerType: "size", background: "#161B26", fontFamily: SANS, textAlign: "left" }}
     >
       <div className="relative flex-1 min-h-0">
-        <div className="absolute inset-0"><ListingScene scene={scene} house={house} id={id} /></div>
+        <div className="absolute inset-0"><ListingPhoto photo={photo} eager={eager} /></div>
         <div className="absolute inset-x-0 bottom-0" style={{ height: "40%", background: "linear-gradient(180deg, rgba(22,27,38,0) 0%, rgba(22,27,38,0.55) 55%, #161B26 100%)" }} />
         <span
           className="absolute inline-flex items-center rounded-full font-bold"
@@ -188,14 +144,15 @@ function PostMock({ eyebrow, word1, word2, accent = PINK, scene, house, address,
   );
 }
 
-const HERO_POST = { id: "hero", eyebrow: "Now on the market", word1: "Just", word2: "Listed", accent: PINK, scene: "day", house: "classic", address: "419 Tall Oaks Dr, Warminster", price: "$2,295,000", stats: ["4", "4", "3,028"] };
+const HERO_POST = { eyebrow: "Now on the market", word1: "Just", word2: "Listed", accent: PINK, photo: "craftsman", address: "419 Tall Oaks Dr, Warminster", price: "$2,295,000", stats: ["4", "4", "3,028"] };
 
+// Just Sold is the New Price home after closing, so the photo and details they share read as one listing.
 const EXAMPLES = [
   { label: "Just Listed", blurb: "Lead with the photo. Let the details close the deal.", post: HERO_POST },
-  { label: "Open House", blurb: "Day, time, and address — impossible to miss.", post: { id: "open", eyebrow: "Saturday 1 – 3 PM", word1: "Open", word2: "House", accent: PRIMARY, scene: "golden", house: "farmhouse", address: "82 Maple Ct, Doylestown", price: "$749,000", stats: ["3", "2", "1,960"], cta: "See you there" } },
-  { label: "New Price", blurb: "A price improvement that actually gets noticed.", post: { id: "price", eyebrow: "Price improvement", word1: "New", word2: "Price", accent: ORANGE, scene: "day", house: "modern", address: "7 Harbor View Ln, Newtown", price: "$1,149,000", stats: ["4", "3", "2,840"], cta: "Book a showing" } },
-  { label: "Under Contract", blurb: "Keep momentum visible while you head to closing.", post: { id: "contract", eyebrow: "Pending", word1: "Under", word2: "Contract", accent: PURPLE, scene: "dusk", house: "classic", address: "1210 Ridge Rd, Yardley", price: "$985,000", stats: ["5", "3", "3,410"], cta: "Ask me how" } },
-  { label: "Just Sold", blurb: "Celebrate the close — and show the next seller what you do.", post: { id: "sold", eyebrow: "Another happy client", word1: "Just", word2: "Sold", accent: GREEN, scene: "golden", house: "modern", address: "56 Founders Way, Warminster", price: "$2,010,000", stats: ["3", "3", "2,515"], cta: "Thinking of selling?" } },
+  { label: "Open House", blurb: "Day, time, and address — impossible to miss.", post: { eyebrow: "Saturday 1 – 3 PM", word1: "Open", word2: "House", accent: PRIMARY, photo: "farmhouse", address: "82 Maple Ct, Doylestown", price: "$749,000", stats: ["3", "2", "1,960"], cta: "See you there" } },
+  { label: "New Price", blurb: "A price improvement that actually gets noticed.", post: { eyebrow: "Price improvement", word1: "New", word2: "Price", accent: ORANGE, photo: "modern", address: "7 Harbor View Ln, Newtown", price: "$1,149,000", stats: ["4", "3", "2,840"], cta: "Book a showing" } },
+  { label: "Under Contract", blurb: "Keep momentum visible while you head to closing.", post: { eyebrow: "Pending", word1: "Under", word2: "Contract", accent: PURPLE, photo: "brick", address: "1210 Ridge Rd, Yardley", price: "$985,000", stats: ["5", "3", "3,410"], cta: "Ask me how" } },
+  { label: "Just Sold", blurb: "Celebrate the close — and show the next seller what you do.", post: { eyebrow: "Another happy client", word1: "Just", word2: "Sold", accent: GREEN, photo: "modern", address: "7 Harbor View Ln, Newtown", price: "$1,149,000", stats: ["4", "3", "2,840"], cta: "Thinking of selling?" } },
 ];
 
 const SIZES = [
@@ -312,7 +269,7 @@ function PhoneMock() {
             <span className="text-[0.72rem] font-semibold" style={{ color: A.ink }}>janedoe.realtor</span>
             <span className="ml-auto text-[0.9rem] leading-none" style={{ color: A.ink }}>···</span>
           </div>
-          <PostMock {...HERO_POST} id="phone" />
+          <PostMock {...HERO_POST} eager />
           <div className="px-3.5 pt-2.5 pb-6">
             <div className="flex gap-3" style={{ color: A.ink }}>
               {[0, 1, 2].map((i) => <span key={i} className="rounded-full" style={{ width: 18, height: 18, border: `1.8px solid ${A.ink}` }} />)}
@@ -583,10 +540,10 @@ export function HomePage({ onGetStarted, onLogIn, onAbout, onPrivacy, onTerms })
         <Reveal delay={150} className="relative max-w-5xl mx-auto px-6 pt-14 sm:pt-20 pb-16 sm:pb-20">
           <div className="relative flex items-end justify-center">
             <div className="hidden lg:block absolute rounded-2xl overflow-hidden" style={{ width: "13rem", left: "8%", bottom: "16%", transform: "rotate(-6deg)", boxShadow: "0 30px 60px -20px rgba(0,0,0,0.3)" }}>
-              <PostMock {...EXAMPLES[1].post} id="hero-left" aspect="9 / 16" />
+              <PostMock {...EXAMPLES[1].post} eager aspect="9 / 16" />
             </div>
             <div className="hidden lg:block absolute rounded-2xl overflow-hidden" style={{ width: "15rem", right: "6%", bottom: "22%", transform: "rotate(5deg)", boxShadow: "0 30px 60px -20px rgba(0,0,0,0.3)" }}>
-              <PostMock {...EXAMPLES[4].post} id="hero-right" aspect="4 / 5" />
+              <PostMock {...EXAMPLES[4].post} eager aspect="4 / 5" />
             </div>
             <div className="relative"><PhoneMock /></div>
           </div>
@@ -623,7 +580,7 @@ export function HomePage({ onGetStarted, onLogIn, onAbout, onPrivacy, onTerms })
             {SIZES.map((s) => (
               <div key={s.label} className="flex-shrink-0 text-left" style={{ width: s.width }}>
                 <div className="rounded-xl overflow-hidden" style={{ boxShadow: "0 0 0 1px rgba(255,255,255,0.08)" }}>
-                  <PostMock {...HERO_POST} id={`size-${s.label}`} aspect={s.aspect} />
+                  <PostMock {...HERO_POST} aspect={s.aspect} />
                 </div>
                 <p className="mt-4 font-semibold" style={{ color: "#F5F5F7", fontSize: "0.9375rem" }}>{s.label}</p>
                 <p style={{ color: "#86868B", fontSize: "0.8125rem" }}>{s.dims}</p>
