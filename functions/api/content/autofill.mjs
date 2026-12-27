@@ -3,6 +3,7 @@ import { json } from "../../_lib/auth.mjs";
 import { hasRoomForPost, PLAN_FULL } from "../../_lib/limits.mjs";
 import { isLibraryIdea, shuffledIdeas } from "../../../src/lib/postIdeas.mjs";
 import { holidaysByDate } from "../../../src/lib/holidays.mjs";
+import { holidayPostFor } from "../../../src/lib/holidayGreetings.mjs";
 
 // Suggestions per week of open days. Three a week, with the agent's own posts
 // on top, lands in the 3-5 a week the Planner's tips recommend.
@@ -63,12 +64,15 @@ export function planSuggestions({ month, today, existing, ideas = [], recentList
   }
 
   const holidays = holidaysByDate(year);
+  // Holidays this month already has a post for, by any name it goes by
+  // ("Merry Christmas" counts for Christmas).
+  const covered = new Set([...takenTitles].map((t) => holidayPostFor(t)?.holiday));
   for (const date of openDays) {
     const title = holidays.get(date);
     // Already planned on another day this month (a Christmas post on the
     // 23rd, say): the holiday itself just stays open.
-    if (!title || takenDates.has(date) || takenTitles.has(title.toLowerCase())) continue;
-    add({ date, title, category: "community", source: "autofill", ideaId: null });
+    if (!title || takenDates.has(date) || covered.has(title)) continue;
+    add({ date, title, category: "holiday", source: "autofill", ideaId: null });
   }
 
   const queue = [];

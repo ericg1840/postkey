@@ -163,14 +163,14 @@ describe("planSuggestions", () => {
     const nov = { ...base, month: "2026-11", today: "2026-11-01" };
     for (let i = 0; i < 20; i++) {
       const out = planSuggestions(nov);
-      assert.deepEqual(out.filter((s) => s.date === "2026-11-11").map((s) => s.title), ["Veterans Day"]);
+      assert.deepEqual(out.filter((s) => s.date === "2026-11-11").map((s) => [s.title, s.category]), [["Veterans Day", "holiday"]]);
       assert.deepEqual(out.filter((s) => s.date === "2026-11-26").map((s) => s.title), ["Thanksgiving"]);
       assert.equal(out.length, 13, "holidays count toward the month's total");
     }
   });
 
   test("a holiday already posted about on another day stays open", () => {
-    const existing = [{ date: "2026-11-24", title: "Thanksgiving" }];
+    const existing = [{ date: "2026-11-24", title: "Happy Thanksgiving" }];
     const out = planSuggestions({ ...base, month: "2026-11", today: "2026-11-01", existing });
     assert.ok(!out.some((s) => s.date === "2026-11-26" || s.title === "Thanksgiving"));
   });

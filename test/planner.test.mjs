@@ -1,7 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
-import { groupAgendaDays, formatDateRange, monthWeeks, weekIndexOf } from "../src/lib/planner.mjs";
+import { groupAgendaDays, formatDateRange, monthWeeks, newPostFor, weekIndexOf, withCategory, withDate } from "../src/lib/planner.mjs";
 
 const day = (date, { posts = [], holiday } = {}) => ({ date, posts, holiday });
 const shape = (items) => items.map((i) => (i.type === "day" ? i.day.date : i.days.map((d) => d.date)));
@@ -60,5 +60,29 @@ describe("monthWeeks / weekIndexOf", () => {
       const weeks = monthWeeks(key.slice(0, 7));
       assert.ok(weeks[weekIndexOf(key)].includes(key), key);
     }
+  });
+});
+
+describe("holiday posts", () => {
+  const nye = { date: "2026-12-31", title: "New Year's Eve", category: "holiday" };
+
+  test("planning on a holiday starts that holiday's post, once", () => {
+    assert.deepEqual(newPostFor("2026-12-31", []), nye);
+    assert.deepEqual(newPostFor("2026-12-31", [{ ...nye, id: 1 }]), { date: "2026-12-31", title: "", category: "listing" });
+    assert.deepEqual(newPostFor("2026-12-30", []), { date: "2026-12-30", title: "", category: "listing" });
+  });
+
+  test("changing category fills in or clears only the holiday's own name", () => {
+    assert.equal(withCategory(nye, "listing").title, "");
+    assert.equal(withCategory({ ...nye, title: "", category: "listing" }, "holiday").title, "New Year's Eve");
+    assert.equal(withCategory({ ...nye, title: "NYE open house" }, "listing").title, "NYE open house");
+    assert.equal(withCategory({ ...nye, id: 1 }, "community").title, "New Year's Eve");
+  });
+
+  test("changing the date follows the holiday, and copes with a cleared date", () => {
+    assert.equal(withDate(nye, "2027-01-01").title, "New Year's Day");
+    assert.equal(withDate(nye, "2026-12-30").title, "New Year's Eve");
+    assert.equal(withDate({ ...nye, title: "See you next year" }, "2027-01-01").title, "See you next year");
+    assert.equal(withDate(nye, "").title, "New Year's Eve");
   });
 });

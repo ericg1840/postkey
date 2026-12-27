@@ -66,6 +66,7 @@ const FALLBACK = {
   buyer: you("You with a notebook or laptop"),
   seller: property("A bright, tidy room"),
   community: town("A recognizable local spot"),
+  holiday: you("You, your front door or your office dressed for the holiday"),
   promo: you("You looking at the camera, with space beside you for text"),
   bts: you("A candid of you at work"),
 };
