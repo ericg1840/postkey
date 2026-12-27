@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { X, ChevronDown, Lock, Bookmark, Lightbulb, RefreshCw } from "lucide-react";
+import { licenseText } from "./lib/license.mjs";
 import { api } from "./auth/AuthContext.jsx";
 import { mergeDrafts } from "./lib/drafts.mjs";
 import { DEFAULT_HEADSHOT_FRAME, headshotFrameFromKit, headshotCropRect } from "./lib/headshot.mjs";
@@ -576,6 +577,17 @@ export function drawContactBand(ctx, w, bandY, bandH, form, headshot, logo, show
   const nameY = bandY + bandH * 0.32 - (wrappedName ? nameLineH * 0.4 : 0);
   ctx.fillStyle = contactTextColor;
   nameLines.forEach((line, i) => ctx.fillText(line, textStartX, nameY + i * nameLineH));
+  // The license number sits beside the name it belongs to. When there's no
+  // room for it there, it leads the office line instead.
+  const license = licenseText(form);
+  const nameW = ctx.measureText(nameLines[0]).width;
+  const licenseX = textStartX + nameW + w * 0.018;
+  ctx.font = `600 ${bandH * 0.1}px "Montserrat", sans-serif`;
+  const licenseByName = !!license && !wrappedName && licenseX + ctx.measureText(license).width <= textStartX + textMaxW;
+  if (licenseByName) {
+    ctx.fillStyle = mutedColor;
+    ctx.fillText(license, licenseX, nameY);
+  }
   const nameBottomY = nameY + (nameLines.length - 1) * nameLineH;
   // How far to push the contact/broker/office lines down to make room for
   // the wrapped second line, without shoving the last line past the band.
@@ -621,7 +633,7 @@ export function drawContactBand(ctx, w, bandY, bandH, form, headshot, logo, show
     ctx.fillText(brokerLine, textStartX, bandY + bandH * 0.76 + extraOffset);
   }
 
-  const officeParts = [];
+  const officeParts = license && !licenseByName ? [license] : [];
   if (form.officePhone) officeParts.push(`Office  ${form.officePhone}`);
   if (form.website) officeParts.push(form.website);
   const officeLine = officeParts.join("   ·   ");

@@ -46,6 +46,7 @@ export async function onRequestPut({ request, env }) {
   const headshotUrl = typeof body.headshotUrl === "string" ? body.headshotUrl : null;
   const logoUrl = typeof body.logoUrl === "string" ? body.logoUrl : null;
   const onboarded = typeof body.onboarded === "boolean" ? body.onboarded : null;
+  const showLicenseOnPosts = typeof body.showLicenseOnPosts === "boolean" ? body.showLicenseOnPosts : null;
   const profileReminderDismissed = typeof body.profileReminderDismissed === "boolean" ? body.profileReminderDismissed : null;
 
   const focusX = frameValue(body.headshotFocusX, 0, 1);
@@ -62,6 +63,7 @@ export async function onRequestPut({ request, env }) {
       office_phone = ${officePhone},
       website = ${website},
       license_number = ${licenseNumber},
+      show_license_on_posts = COALESCE(${showLicenseOnPosts}, show_license_on_posts),
       accent_color = ${accentColor},
       script_font = ${scriptFont},
       headshot_url = ${headshotUrl},

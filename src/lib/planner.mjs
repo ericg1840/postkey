@@ -1,12 +1,11 @@
 // Pure helpers for the Planner (src/ContentCalendar.jsx), kept out of the
 // component so they can be tested without a DOM.
 
-import { holidayOn } from "./holidays.mjs";
+import { holidayOn, holidaysOn } from "./holidays.mjs";
 
 // A new post planned on a holiday starts as that holiday's post, unless the
-// day already has one.
-export function newPostFor(date, posts) {
-  const holiday = holidayOn(date);
+// day already has one. `holiday` picks between two that share the day.
+export function newPostFor(date, posts, holiday = holidayOn(date)) {
   const covered = posts.some((p) => p.date === date && (p.category === "holiday" || p.title === holiday));
   return holiday && !covered
     ? { date, title: holiday, category: "holiday" }
@@ -21,14 +20,14 @@ export function withCategory(post, category) {
   let { title } = post;
   if (!post.id && holiday) {
     if (category === "holiday" && !title.trim()) title = holiday;
-    else if (category !== "holiday" && title === holiday) title = "";
+    else if (category !== "holiday" && holidaysOn(post.date).includes(title)) title = "";
   }
   return { ...post, title, category };
 }
 
 export function withDate(post, date) {
   const next = holidayOn(date);
-  const filledIn = !post.id && post.category === "holiday" && (!post.title.trim() || post.title === holidayOn(post.date));
+  const filledIn = !post.id && post.category === "holiday" && (!post.title.trim() || holidaysOn(post.date).includes(post.title));
   return { ...post, date, title: filledIn && next ? next : post.title };
 }
 

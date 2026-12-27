@@ -1,9 +1,10 @@
 import { useState, useEffect, useMemo, useCallback, useRef, useSyncExternalStore } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Sparkles, Info, X, Pencil, Trash2, PartyPopper, Repeat, Shuffle, Circle, CheckCircle2, Check,
-  HeartHandshake, Heart, Landmark, Clover, Egg, Flower2, Flag, Trophy, Star, Rocket, Hammer, Ghost, Medal, Drumstick, TreePine, Wine } from "lucide-react";
+  HeartHandshake, Heart, Landmark, Clover, Egg, Flower2, Flag, Trophy, Star, Rocket, Hammer, Ghost, Medal, Drumstick, TreePine, Wine,
+  Apple, Feather, Flame, Lamp, Moon, MoonStar, Music, Ship, Sprout, Wheat } from "lucide-react";
 import { UI, ACCENT, WHITE, mixWithWhite, TopNav, writePostHandoff, RotatingTip } from "./shared.jsx";
 import { PLANNER_TIPS } from "./lib/tips.mjs";
-import { holidaysByDate, upcomingHolidays } from "./lib/holidays.mjs";
+import { firstHoliday, holidayLabelsByDate, upcomingHolidays } from "./lib/holidays.mjs";
 import { groupAgendaDays, formatDateRange, monthWeeks, newPostFor, weekIndexOf, withCategory, withDate } from "./lib/planner.mjs";
 import { HOLIDAY_GREETINGS } from "./lib/holidayGreetings.mjs";
 import { IDEA_GROUPS, PLAN_CATEGORY_KEYS, randomIdea } from "./lib/postIdeas.mjs";
@@ -60,6 +61,17 @@ const HOLIDAY_ICONS = {
   "Thanksgiving": Drumstick,
   "Christmas": TreePine,
   "New Year's Eve": Wine,
+  "Lunar New Year": Sparkles,
+  "Ramadan": Moon,
+  "Eid al-Fitr": MoonStar,
+  "Passover": Sprout,
+  "Cinco de Mayo": Music,
+  "Rosh Hashanah": Apple,
+  "Columbus Day": Ship,
+  "Indigenous Peoples' Day": Feather,
+  "Diwali": Lamp,
+  "Hanukkah": Flame,
+  "Kwanzaa": Wheat,
 };
 
 function pad2(n) { return String(n).padStart(2, "0"); }
@@ -198,7 +210,7 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
 
   // Holidays are computed, not fetched — they're deterministic, so there's
   // nothing to store or keep in sync.
-  const holidayLookup = useMemo(() => holidaysByDate(focusMonth.getFullYear()), [focusMonth]);
+  const holidayLookup = useMemo(() => holidayLabelsByDate(focusMonth.getFullYear()), [focusMonth]);
   // Scoped to whatever month is on screen — not always "today" — so paging
   // forward to December actually surfaces Christmas instead of whatever's
   // nearest to the real current date. Within the current month, still start
@@ -210,8 +222,7 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
     const monthEnd = `${monthKey}-31`;
     const lowerBound = monthKey === todayKey.slice(0, 7) ? todayKey : monthStart;
     return upcomingHolidays(lowerBound, 40)
-      .filter((h) => h.date >= todayKey && h.date <= monthEnd && !planned.has(h.date))
-      .slice(0, 3);
+      .filter((h) => h.date >= todayKey && h.date <= monthEnd && !planned.has(h.date));
   }, [monthKey, todayKey, posts]);
 
   // Paging through months quickly leaves several loads in flight, and they
@@ -525,8 +536,8 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
   const days = monthDayKeys.filter((k) => !isCurrentMonth || k >= todayKey).map(dayInfo);
   const agendaItems = groupAgendaDays(days, todayKey);
 
-  function openNewPost(dateKey) {
-    setEditing(newPostFor(dateKey || todayKey, posts));
+  function openNewPost(dateKey, holiday) {
+    setEditing(newPostFor(dateKey || todayKey, posts, holiday));
   }
 
   function openEditPost(post) {
@@ -832,7 +843,7 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
             </div>
             {nextHolidays.map((holiday) => (
               <div
-                key={holiday.date}
+                key={`${holiday.date} ${holiday.name}`}
                 className="flex items-center gap-2 py-1.5"
                 style={{ borderTop: `1px solid ${UI.line}` }}
               >
@@ -841,7 +852,7 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
                   <div className="font-body text-xs" style={{ color: UI.inkSoft }}>{formatHolidayDate(holiday.date, todayKey)}</div>
                 </div>
                 <button
-                  onClick={() => openNewPost(holiday.date)}
+                  onClick={() => openNewPost(holiday.date, holiday.name)}
                   className="press-fx font-body text-xs font-bold px-3 rounded-full flex-shrink-0"
                   style={{ minHeight: 40, background: UI.stone, color: ACCENT }}
                 >
@@ -1164,7 +1175,7 @@ function PostChip({ post, draggable }) {
 }
 
 function HolidayBadge({ name }) {
-  const Icon = HOLIDAY_ICONS[name] || PartyPopper;
+  const Icon = HOLIDAY_ICONS[firstHoliday(name)] || PartyPopper;
   return (
     <span className="flex items-center justify-center rounded-full flex-shrink-0 w-5 h-5 sm:w-6 sm:h-6" style={{ background: HOLIDAY_COLOR }}>
       <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5" color={WHITE} strokeWidth={2.5} aria-hidden="true" />
