@@ -16,7 +16,7 @@ import { LOCAL_STYLE_LABELS, ellipsizeLines, postTitle, postFileBase, clientType
 import { IDEA_GROUPS } from "./lib/postIdeas.mjs";
 import { LOCAL_STARTERS, STYLE_EXAMPLES, isExampleText, starterFor, withStyleExample } from "./lib/localTemplates.mjs";
 import { toDateKey } from "./lib/holidays.mjs";
-import { HOLIDAY_BACKGROUNDS, HOLIDAY_GREETINGS, HOLIDAY_PHOTO, OTHER_HOLIDAY, holidayGreeting, holidayPostFor, nextHolidayFields, withHoliday } from "./lib/holidayGreetings.mjs";
+import { HOLIDAY_BACKGROUNDS, HOLIDAY_GREETINGS, HOLIDAY_PHOTO, OTHER_HOLIDAY, holidayGreeting, holidayPostFor, nextHolidayFields, plannedHolidayPost, withHoliday } from "./lib/holidayGreetings.mjs";
 import { drawSteps, drawMyth, drawQA, drawSchedule, drawHoliday } from "./localLayouts.mjs";
 
 function drawStarPath(ctx, cx, cy, r) {
@@ -299,9 +299,11 @@ export function CommunityTool({ onSwitchTool, onGoHome }) {
     const handoff = draft ? null : peekPostHandoff("community");
     // A planned post still named after a library idea opens as that idea's
     // ready-made template.
-    const starter = handoff ? starterFor(handoff.value) : null;
-    // One named after a holiday opens as that holiday's greeting.
-    const holidayPost = handoff ? holidayPostFor(handoff.value) : null;
+    const isHoliday = handoff?.field === "holiday";
+    const starter = handoff && !isHoliday ? starterFor(handoff.value) : null;
+    // One in the Holiday category, or named after a holiday, opens as that
+    // holiday's greeting.
+    const holidayPost = isHoliday ? plannedHolidayPost(handoff.value, handoff.date) : handoff ? holidayPostFor(handoff.value) : null;
     return {
       ...DEFAULTS,
       ...nextHolidayFields(toDateKey(new Date())),

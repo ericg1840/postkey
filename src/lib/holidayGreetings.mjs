@@ -6,7 +6,7 @@
 //
 // The first greeting is the one filled in. Days of remembrance don't get a
 // "Happy": those thank or honor instead.
-import { upcomingHolidays } from "./holidays.mjs";
+import { holidayOn, upcomingHolidays } from "./holidays.mjs";
 
 export const HOLIDAY_GREETINGS = [
   { name: "New Year's Day", motif: "confetti", greetings: ["Happy New Year", "Cheers to a New Year"], message: "Wishing you a year full of good news and happy homecomings.", aliases: ["New Year", "New Years", "New Year's"] },
@@ -87,6 +87,17 @@ export function holidayFields(name) {
 export function holidayPostFor(title) {
   const h = BY_TITLE.get(titleKey(title));
   return h ? { style: "holiday", ...holidayFields(h.name) } : null;
+}
+
+// What a post planned under the Holiday category opens as. Its title may be in
+// the agent's own words, so the day it's planned for decides the holiday next;
+// failing both, the title becomes the greeting.
+export function plannedHolidayPost(title, date) {
+  const byTitle = holidayPostFor(title);
+  if (byTitle) return byTitle;
+  const onDay = holidayOn(date);
+  if (onDay) return { style: "holiday", ...holidayFields(onDay) };
+  return { style: "holiday", ...holidayFields(OTHER_HOLIDAY), holidayGreeting: String(title || "").trim().slice(0, 40) };
 }
 
 // What the layout opens with: the next holiday coming up.

@@ -100,20 +100,39 @@ export function holidaysForYear(year) {
 
 const JOINER = " & ";
 
-// The first holiday in a holidaysByDate label, for picking its icon.
+// The first holiday in a holidayLabelsByDate label, for picking its icon.
 export function firstHoliday(label) {
   return label.split(JOINER)[0];
 }
 
 // Keyed by date so a calendar cell can ask "is anything on this day?" without
 // scanning. Spans two years, since the next holiday from late December is in
-// the following one. Holidays sharing a day are joined into one label.
+// the following one. When two share a day this is the first; the calendar
+// itself shows both, through holidayLabelsByDate.
 export function holidaysByDate(year) {
+  const map = new Map();
+  for (const h of [...holidaysForYear(year), ...holidaysForYear(year + 1)]) {
+    if (!map.has(h.date)) map.set(h.date, h.name);
+  }
+  return map;
+}
+
+export function holidayLabelsByDate(year) {
   const map = new Map();
   for (const h of [...holidaysForYear(year), ...holidaysForYear(year + 1)]) {
     map.set(h.date, map.has(h.date) ? map.get(h.date) + JOINER + h.name : h.name);
   }
   return map;
+}
+
+// Every holiday on one date.
+export function holidaysOn(dateKey) {
+  return holidaysForYear(Number(String(dateKey || "").slice(0, 4))).filter((h) => h.date === dateKey).map((h) => h.name);
+}
+
+// The holiday on one date, if there is one.
+export function holidayOn(dateKey) {
+  return holidaysByDate(Number(String(dateKey || "").slice(0, 4))).get(dateKey) || null;
 }
 
 // The next `count` holidays on or after `fromDateKey` — what the planner

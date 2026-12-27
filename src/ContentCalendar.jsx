@@ -4,8 +4,9 @@ import { ChevronDown, ChevronLeft, ChevronRight, Sparkles, Info, X, Pencil, Tras
   Apple, Feather, Flame, Lamp, Moon, MoonStar, Music, Ship, Sprout, Wheat } from "lucide-react";
 import { UI, ACCENT, WHITE, mixWithWhite, TopNav, writePostHandoff, RotatingTip } from "./shared.jsx";
 import { PLANNER_TIPS } from "./lib/tips.mjs";
-import { firstHoliday, holidaysByDate, upcomingHolidays } from "./lib/holidays.mjs";
-import { groupAgendaDays, formatDateRange, monthWeeks, weekIndexOf } from "./lib/planner.mjs";
+import { firstHoliday, holidayLabelsByDate, upcomingHolidays } from "./lib/holidays.mjs";
+import { groupAgendaDays, formatDateRange, monthWeeks, newPostFor, weekIndexOf, withCategory, withDate } from "./lib/planner.mjs";
+import { HOLIDAY_GREETINGS } from "./lib/holidayGreetings.mjs";
 import { IDEA_GROUPS, PLAN_CATEGORY_KEYS, randomIdea } from "./lib/postIdeas.mjs";
 import { useAuth, api } from "./auth/AuthContext.jsx";
 import { ContentDay, ContentDayCard, readOpenContentDay, writeOpenContentDay } from "./ContentDay.jsx";
@@ -14,23 +15,33 @@ import { ContentDay, ContentDayCard, readOpenContentDay, writeOpenContentDay } f
 // integration, so nothing here actually publishes anything. It just helps
 // an agent decide what to post and when.
 
+// One color for every holiday, shared only with the Holiday category, so a
+// marked day reads as "holiday" before the icon says which.
+const HOLIDAY_COLOR = "#C81E5B";
+
 const CATEGORIES = {
   listing: { label: "Listing", color: ACCENT },
   buyer: { label: "Buyer tips", color: "#0B8A9E" },
   seller: { label: "Seller tips", color: "#B8860B" },
   community: { label: "Community", color: "#0F9D58" },
+  holiday: { label: "Holiday", color: HOLIDAY_COLOR },
   promo: { label: "Promo", color: "#E8792E" },
   bts: { label: "Behind the scenes", color: "#7B3FE4" },
 };
 const CATEGORY_KEYS = PLAN_CATEGORY_KEYS;
+// Recurring topics repeat monthly, which no holiday does.
+const RECURRING_CATEGORY_KEYS = CATEGORY_KEYS.filter((key) => key !== "holiday");
+// The idea picker also lists the holidays. They stay out of IDEA_GROUPS itself
+// so auto-fill and "Random idea" never suggest one on the wrong day.
+const PICKER_GROUPS = [
+  ...IDEA_GROUPS,
+  { category: "holiday", label: "Holidays", ideas: HOLIDAY_GREETINGS.map((h) => h.name) },
+];
 // Only these categories map to a tool PostKey can actually build the
 // post in — Promo has nowhere to hand off to yet.
-const HANDOFF_TOOL = { listing: "listings", buyer: "community", seller: "community", community: "community", bts: "community" };
-const HANDOFF_FIELD = { listing: "address", buyer: "subject", seller: "subject", community: "subject", bts: "subject" };
+const HANDOFF_TOOL = { listing: "listings", buyer: "community", seller: "community", community: "community", holiday: "community", bts: "community" };
+const HANDOFF_FIELD = { listing: "address", buyer: "subject", seller: "subject", community: "subject", holiday: "holiday", bts: "subject" };
 
-// One color for every holiday, and one no post category uses, so a marked day
-// reads as "holiday" before the icon says which.
-const HOLIDAY_COLOR = "#C81E5B";
 // Keyed by the names in lib/holidays.mjs. Anything missing gets the party popper.
 const HOLIDAY_ICONS = {
   "New Year's Day": PartyPopper,
@@ -199,7 +210,7 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
 
   // Holidays are computed, not fetched — they're deterministic, so there's
   // nothing to store or keep in sync.
-  const holidayLookup = useMemo(() => holidaysByDate(focusMonth.getFullYear()), [focusMonth]);
+  const holidayLookup = useMemo(() => holidayLabelsByDate(focusMonth.getFullYear()), [focusMonth]);
   // Scoped to whatever month is on screen — not always "today" — so paging
   // forward to December actually surfaces Christmas instead of whatever's
   // nearest to the real current date. Within the current month, still start
@@ -525,16 +536,10 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
   const days = monthDayKeys.filter((k) => !isCurrentMonth || k >= todayKey).map(dayInfo);
   const agendaItems = groupAgendaDays(days, todayKey);
 
-  function openNewPost(dateKey) {
-    setEditing({ date: dateKey || todayKey, title: "", category: "listing" });
+  function openNewPost(dateKey, holiday) {
+    setEditing(newPostFor(dateKey || todayKey, posts, holiday));
   }
 
-  // Prefills the holiday's name as the title so the agent starts from
-  // "Thanksgiving" rather than a blank field, and defaults to Community —
-  // a holiday post is a community one far more often than a listing.
-  function openHolidayPost(holiday) {
-    setEditing({ date: holiday.date, title: holiday.name, category: "community" });
-  }
   function openEditPost(post) {
     setEditing({ ...post });
   }
@@ -596,9 +601,9 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
   }
 
   // Opens the tool that builds this kind of post, with its title filled in.
-  function openInTool({ category, title }) {
+  function openInTool({ category, title, date }) {
     const tool = HANDOFF_TOOL[category];
-    writePostHandoff({ tool, field: HANDOFF_FIELD[category], value: title.trim() });
+    writePostHandoff({ tool, field: HANDOFF_FIELD[category], value: title.trim(), date });
     onSwitchTool(tool);
   }
 
@@ -847,7 +852,7 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
                   <div className="font-body text-xs" style={{ color: UI.inkSoft }}>{formatHolidayDate(holiday.date, todayKey)}</div>
                 </div>
                 <button
-                  onClick={() => openHolidayPost(holiday)}
+                  onClick={() => openNewPost(holiday.date, holiday.name)}
                   className="press-fx font-body text-xs font-bold px-3 rounded-full flex-shrink-0"
                   style={{ minHeight: 40, background: UI.stone, color: ACCENT }}
                 >
@@ -1433,12 +1438,12 @@ function FieldLabel({ children }) {
   return <span className="font-mono text-xs block mb-1.5" style={{ color: UI.inkSoft, letterSpacing: "0.04em" }}>{children}</span>;
 }
 
-function CategoryPicker({ value, onChange }) {
+function CategoryPicker({ value, onChange, keys = CATEGORY_KEYS }) {
   return (
     <div>
       <FieldLabel>CATEGORY</FieldLabel>
       <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Category">
-        {CATEGORY_KEYS.map((key) => {
+        {keys.map((key) => {
           const c = CATEGORIES[key];
           const on = value === key;
           return (
@@ -1501,7 +1506,7 @@ function RecurringTopicModal({ editing, setEditing, onSave, onClose }) {
           </span>
         </label>
 
-        <CategoryPicker value={editing.category} onChange={(category) => setEditing((f) => ({ ...f, category }))} />
+        <CategoryPicker value={editing.category} onChange={(category) => setEditing((f) => ({ ...f, category }))} keys={RECURRING_CATEGORY_KEYS} />
       </div>
 
       <div className="px-6 pb-5">
@@ -1561,7 +1566,7 @@ function IdeaModal({ editing, setEditing, onSave, onClose }) {
 function IdeaPicker({ title, category, onPick }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState(category);
-  const group = IDEA_GROUPS.find((g) => g.category === tab) || IDEA_GROUPS[0];
+  const group = PICKER_GROUPS.find((g) => g.category === tab) || PICKER_GROUPS[0];
 
   function toggle() {
     if (!open) setTab(category);
@@ -1589,7 +1594,7 @@ function IdeaPicker({ title, category, onPick }) {
       {open && (
         <div className="rounded-lg overflow-hidden" style={{ border: `1.5px solid ${UI.line}` }}>
           <div className="flex flex-wrap gap-1.5 p-2" style={{ background: UI.stone }} role="group" aria-label="Idea categories">
-            {IDEA_GROUPS.map((g) => {
+            {PICKER_GROUPS.map((g) => {
               const on = g === group;
               const { color } = CATEGORIES[g.category];
               return (
@@ -1661,11 +1666,11 @@ function PostModal({ editing, setEditing, onSave, onDelete, onCreatePost, onClos
             type="date"
             className="input"
             value={editing.date}
-            onChange={(e) => setEditing((f) => ({ ...f, date: e.target.value }))}
+            onChange={(e) => { const { value } = e.target; setEditing((f) => withDate(f, value)); }}
           />
         </label>
 
-        <CategoryPicker value={editing.category} onChange={(category) => setEditing((f) => ({ ...f, category }))} />
+        <CategoryPicker value={editing.category} onChange={(category) => setEditing((f) => withCategory(f, category))} />
 
         {editing.id && !isSuggestion && (
           <label className="flex items-center gap-2 cursor-pointer" style={{ minHeight: 44 }}>

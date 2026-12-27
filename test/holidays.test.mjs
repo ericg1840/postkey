@@ -1,7 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
-import { firstHoliday, holidaysForYear, holidaysByDate, upcomingHolidays } from "../src/lib/holidays.mjs";
+import { firstHoliday, holidayLabelsByDate, holidaysForYear, holidaysByDate, upcomingHolidays } from "../src/lib/holidays.mjs";
 
 const on = (year, name) => holidaysForYear(year).find((h) => h.name === name)?.date;
 
@@ -121,7 +121,8 @@ describe("holidays on lunar calendars", () => {
 
 describe("holidaysByDate", () => {
   test("names every holiday that shares a day", () => {
-    const label = holidaysByDate(2026).get("2026-10-12");
+    assert.equal(holidaysByDate(2026).get("2026-10-12"), "Columbus Day");
+    const label = holidayLabelsByDate(2026).get("2026-10-12");
     assert.equal(label, "Columbus Day & Indigenous Peoples' Day");
     assert.equal(firstHoliday(label), "Columbus Day");
   });
