@@ -1,7 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
-import { groupAgendaDays, formatDateRange, monthWeeks, newPostFor, weekIndexOf, withCategory, withDate } from "../src/lib/planner.mjs";
+import { agendaWeeks, groupAgendaDays, formatDateRange, monthWeeks, newPostFor, weekIndexOf, withCategory, withDate } from "../src/lib/planner.mjs";
 
 const day = (date, { posts = [], holiday } = {}) => ({ date, posts, holiday });
 const shape = (items) => items.map((i) => (i.type === "day" ? i.day.date : i.days.map((d) => d.date)));
@@ -30,6 +30,37 @@ describe("groupAgendaDays", () => {
     assert.deepEqual(shape(groupAgendaDays([day("2026-10-30"), day("2026-10-31")], "2026-09-23")), [["2026-10-30", "2026-10-31"]]);
     assert.deepEqual(groupAgendaDays([], "2026-09-23"), []);
   });
+});
+
+describe("agendaWeeks", () => {
+  const from = (first, last, posts = {}) => Array.from({ length: last - first + 1 }, (_, i) => {
+    const date = `2026-09-${String(first + i).padStart(2, "0")}`;
+    return day(date, { posts: posts[date] });
+  });
+
+  test("starts at today and splits on Sundays", () => {
+    const weeks = agendaWeeks(from(23, 30), "2026-09-23"); // a Wednesday
+    assert.deepEqual(weeks.map((w) => [w.index, w.label, w.days[0].date, w.days.at(-1).date]), [
+      [3, "This week", "2026-09-23", "2026-09-26"],
+      [4, "Next week", "2026-09-27", "2026-09-30"],
+    ]);
+  });
+
+  test("names no week in a month without today", () => {
+    const weeks = agendaWeeks(from(1, 30), "2026-08-31");
+    assert.equal(weeks.length, 5);
+    assert.ok(weeks.every((w) => w.label === null));
+  });
+
+  test("counts suggestions apart from planned posts", () => {
+    const [week] = agendaWeeks(from(6, 12, {
+      "2026-09-07": [{ status: "confirmed" }, { status: "suggested" }],
+      "2026-09-09": [{ status: "confirmed", posted: true }],
+    }), "2026-08-31");
+    assert.deepEqual([week.planned, week.suggested], [2, 1]);
+  });
+
+  test("handles no days", () => assert.deepEqual(agendaWeeks([], "2026-09-23"), []));
 });
 
 describe("formatDateRange", () => {

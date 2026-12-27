@@ -111,3 +111,23 @@ export function weekIndexOf(dateKey) {
   const [year, mo, day] = dateKey.split("-").map(Number);
   return Math.floor((new Date(year, mo - 1, 1).getDay() + day - 1) / 7);
 }
+
+// Splits the agenda's days into the calendar weeks they fall in, each with the
+// counts its header shows. `index` matches monthWeeks/weekIndexOf, and `label`
+// is only set for the weeks people name rather than date.
+export function agendaWeeks(days, todayKey) {
+  const currentWeek = days.some((d) => d.date === todayKey) ? weekIndexOf(todayKey) : null;
+  const weeks = [];
+  for (const day of days) {
+    const index = weekIndexOf(day.date);
+    let week = weeks[weeks.length - 1];
+    if (week?.index !== index) {
+      const label = currentWeek === null ? null : ["This week", "Next week"][index - currentWeek] || null;
+      week = { index, label, days: [], planned: 0, suggested: 0 };
+      weeks.push(week);
+    }
+    week.days.push(day);
+    for (const post of day.posts) week[post.status === "suggested" ? "suggested" : "planned"] += 1;
+  }
+  return weeks;
+}
