@@ -689,7 +689,7 @@ export function ContentCalendar({ onSwitchTool, onGoHome }) {
         disabled={autofillLoading || openDaysCount === 0}
         className="press-fx flex items-center justify-center gap-1 font-body text-sm font-semibold whitespace-nowrap disabled:opacity-50 px-1"
         style={{ color: ACCENT, minHeight: 44 }}
-        title="Adds about 3 suggested posts a week to open days, mixed across categories — nothing is planned until you confirm each one"
+        title="Adds about 3 suggested posts a week to open days, mixed across categories, with holidays kept for their own post — nothing is planned until you confirm each one"
       >
         <Sparkles size={14} />
         {autofillLoading ? "Filling…" : "Auto-fill month"}
@@ -1264,7 +1264,7 @@ function AgendaRow({ post, open, onToggle, draggable, onConfirm, onDismiss, onSw
             {suggested ? (
               <>
                 <button type="button" onClick={() => onConfirm(post.id)} className={buttonClass} style={{ minHeight: 44, background: ACCENT, color: WHITE }}>Confirm</button>
-                {post.source === "autofill" && (
+                {canSwap(post) && (
                   <button type="button" onClick={() => onSwap(post)} className={buttonClass} style={secondary} title="Swap for another idea in this category"><Shuffle size={12} className="hidden sm:block" /> Swap</button>
                 )}
                 <button type="button" onClick={() => onEdit(post)} className={buttonClass} style={secondary}>Edit</button>
@@ -1309,6 +1309,12 @@ function DayDetail({ day, todayKey, onAdd, handlers }) {
   );
 }
 
+// A holiday's own post has no alternative to swap to: anything else would put
+// an unrelated post on the holiday.
+function canSwap(post) {
+  return post.source === "autofill" && post.category !== "holiday";
+}
+
 function PostRow({ post, onConfirm, onDismiss, onSwap, onEdit, onTogglePosted }) {
   const color = CATEGORIES[post.category]?.color || UI.inkSoft;
   if (post.status === "suggested") {
@@ -1328,7 +1334,7 @@ function PostRow({ post, onConfirm, onDismiss, onSwap, onEdit, onTogglePosted })
           </div>
           <div className="flex gap-1.5 mt-1.5">
             <button onClick={() => onConfirm(post.id)} className="press-fx font-body text-xs font-bold rounded-md px-2.5" style={{ minHeight: 44, background: ACCENT, color: WHITE }}>Confirm</button>
-            {post.source === "autofill" && (
+            {canSwap(post) && (
               <button onClick={() => onSwap(post)} className="press-fx inline-flex items-center gap-1 font-body text-xs font-bold rounded-md px-2.5" style={{ minHeight: 44, border: `1px solid ${UI.line}`, color: UI.ink, background: UI.card }} title="Swap for another idea in this category">
                 <Shuffle size={12} /> Swap
               </button>
@@ -1608,7 +1614,7 @@ function WeekCard({ post, draggable, onConfirm, onDismiss, onSwap, onEdit, onTog
             <button type="button" onClick={() => onConfirm(post.id)} className="press-fx flex items-center justify-center rounded" style={{ ...iconButton, color: WHITE, background: ACCENT }} aria-label="Confirm suggestion" title="Confirm">
               <Check size={14} />
             </button>
-            {post.source === "autofill" && (
+            {canSwap(post) && (
               <button type="button" onClick={() => onSwap(post)} className="press-fx flex items-center justify-center rounded" style={{ ...iconButton, color: UI.inkSoft }} aria-label="Swap for another idea" title="Swap for another idea">
                 <Shuffle size={13} />
               </button>
@@ -1736,7 +1742,7 @@ function RecurringTopicModal({ editing, setEditing, onSave, onClose }) {
             onChange={(e) => setEditing((f) => ({ ...f, dayOfMonth: e.target.value }))}
           />
           <span className="font-body text-xs mt-1 block" style={{ color: UI.inkSoft }}>
-            In shorter months, this lands on the last day instead.
+            In shorter months, this lands on the last day instead. If it falls on a holiday, it moves to the next day.
           </span>
         </label>
 
