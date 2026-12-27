@@ -127,6 +127,19 @@ export function HelpPage({ onSwitchTool, onGoHome }) {
           </FaqItem>
         </Section>
 
+        <Section title="Planning ahead">
+          <FaqItem question="What is Content Day?">
+            <p>It helps you get a month of posts ready in one sitting.</p>
+            <Ol>
+              <li>Open the <strong>Planner</strong>, choose a month, and click <strong>Start</strong> on the Content Day card.</li>
+              <li>Auto-fill the month or plan your own posts, then confirm the ones you want.</li>
+              <li>Work through the photo list, which is grouped by where you'll be. <strong>Copy list</strong> lets you paste it into your notes or send it to someone.</li>
+              <li>Click <strong>Create</strong> on each post to build it, then come back to the Planner for the next one.</li>
+            </Ol>
+            <p>Your photo and post checkmarks are saved on the device you're using, so they won't show up on another one.</p>
+          </FaqItem>
+        </Section>
+
         <Section title="Past posts">
           <FaqItem question="Where can I find posts I've already made?">
             <Ol>
