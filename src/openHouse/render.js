@@ -236,10 +236,14 @@ export async function buildPdf(ops, images, getPrepared, { title, author } = {})
   if (author) doc.setAuthor(author);
   doc.setCreator("PostKey");
   doc.setProducer("PostKey");
-  const page = doc.addPage([PAGE_W, PAGE_H]);
   const Y = (y) => PAGE_H - y;
+  // A headshot or logo printed on both brochure pages is stored once.
+  const embeds = new Map();
 
-  for (const op of ops) {
+  // `ops` is one page's operations, or a list of pages.
+  for (const pageOps of Array.isArray(ops[0]) ? ops : [ops]) {
+  const page = doc.addPage([PAGE_W, PAGE_H]);
+  for (const op of pageOps) {
     if (op.type === "rect") {
       page.drawRectangle({
         x: op.x, y: Y(op.y + op.h), width: op.w, height: op.h,
@@ -254,13 +258,18 @@ export async function buildPdf(ops, images, getPrepared, { title, author } = {})
       const source = images[op.key];
       if (!source) continue;
       const { canvas, png } = getPrepared(op.key, source, op);
-      const bytes = await canvasBytes(canvas, png);
-      const embedded = png ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+      let embedded = embeds.get(canvas);
+      if (!embedded) {
+        const bytes = await canvasBytes(canvas, png);
+        embedded = png ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+        embeds.set(canvas, embedded);
+      }
       page.drawImage(embedded, { x: op.x, y: Y(op.y + op.h), width: op.w, height: op.h });
     } else if (op.type === "qr") {
       const black = rgb(0.067, 0.067, 0.067);
       for (const r of qrRuns(op)) page.drawRectangle({ x: r.x, y: Y(r.y + r.h), width: r.w, height: r.h, color: black });
     }
+  }
   }
 
   const bytes = await doc.save();

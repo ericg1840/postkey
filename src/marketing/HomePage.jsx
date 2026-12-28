@@ -634,7 +634,7 @@ export function HomePage({ onGetStarted, onLogIn, onAbout, onPrivacy, onTerms })
               </div>
             </Reveal>
             <Reveal className="md:col-span-6 flex">
-              <Tile icon={DoorOpen} color={PRIMARY} title="Open House Kit." text="Turn a listing into a printable flyer and sign-in sheet with your branding. Download both as US Letter PDFs, with a QR code to your Key Link page on the flyer once you've set one up." className="flex-1" />
+              <Tile icon={DoorOpen} color={PRIMARY} title="Listing Kit." text="Turn a listing into a printable flyer, two-page brochure and open house sign-in sheet with your branding. Download them as US Letter PDFs, with a QR code to your Key Link page once you've set one up." className="flex-1" />
             </Reveal>
           </div>
         </div>

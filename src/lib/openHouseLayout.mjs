@@ -114,6 +114,63 @@ function containBox(aspect, maxW, maxH) {
   return aspect > maxW / maxH ? { w: maxW, h: maxW / aspect } : { w: maxH * aspect, h: maxH };
 }
 
+const AGENT_H = 86;
+
+// The contact strip along the bottom of the classic flyer and both brochure
+// pages: headshot, name and contacts, logo, QR code, under a thin rule.
+// Returns its ops and the y it starts at.
+function agentBlock(data, metrics, bottom) {
+  const ops = [];
+  const top = bottom - AGENT_H;
+  const agent = data.agent || {};
+  const hasAny = !!(agent.name || agent.brokerage || agent.phone || agent.email || data.hasHeadshot || data.logoAspect || data.qr);
+  if (hasAny) ops.push({ type: "line", x1: MARGIN, y1: top, x2: MARGIN + CW, y2: top, color: RULE, width: 0.75 });
+
+  const innerTop = top + 12;
+  const innerH = AGENT_H - 12;
+  let textX = MARGIN;
+  if (data.hasHeadshot) {
+    const d = 66;
+    ops.push({ type: "image", key: "headshot", x: MARGIN, y: innerTop + (innerH - d) / 2, w: d, h: d, fit: "cover", circle: true });
+    textX = MARGIN + d + 14;
+  }
+
+  let rightEdge = MARGIN + CW;
+  if (data.qr) {
+    const caption = "Scan for my page";
+    const captionSize = 6.5;
+    const qrSize = 58;
+    const blockH = qrSize + 4 + captionSize;
+    const qy = innerTop + (innerH - blockH) / 2;
+    ops.push({ type: "qr", x: rightEdge - qrSize, y: qy, size: qrSize, count: data.qr.count, dark: data.qr.dark });
+    ops.push(centerText(metrics, rightEdge - qrSize / 2, qy + qrSize + 4 + captionSize * ASCENT, caption, captionSize, false, SOFT));
+    rightEdge -= qrSize + 16;
+  }
+  if (data.logoAspect) {
+    const box = containBox(data.logoAspect, 110, 48);
+    ops.push({ type: "image", key: "logo", x: rightEdge - box.w, y: innerTop + (innerH - box.h) / 2, w: box.w, h: box.h, fit: "contain" });
+    rightEdge -= box.w + 16;
+  }
+
+  const lines = [
+    agent.name && { value: agent.name, size: 15, bold: true, color: INK },
+    agent.brokerage && { value: agent.brokerage, size: 10.5, bold: false, color: SOFT },
+    agent.phone && { value: agent.phone, size: 10.5, bold: false, color: INK },
+    agent.email && { value: agent.email, size: 10.5, bold: false, color: INK },
+  ].filter(Boolean);
+  const textMaxW = Math.max(40, rightEdge - textX);
+  const fitted = lines.map((l) => ({ ...l, ...fitLine(metrics, l.value, l.size, 7, l.bold, textMaxW) }));
+  const gapAfter = (i) => (i === 0 ? 6 : 4);
+  const blockH = fitted.reduce((sum, l, i) => sum + l.size * ASCENT + (i < fitted.length - 1 ? gapAfter(i) : 0), 0);
+  let baseline = innerTop + (innerH - blockH) / 2;
+  fitted.forEach((l, i) => {
+    baseline += l.size * ASCENT;
+    ops.push(text(textX, baseline, l.text, l.size, l.bold, l.color));
+    baseline += gapAfter(i);
+  });
+  return { ops, top };
+}
+
 /**
  * @param data {
  *   accent, price, address, stats, dateLine, timeLine, description, footer,
@@ -123,6 +180,7 @@ function containBox(aspect, maxW, maxH) {
  *   hasHeadshot: boolean,
  *   logoAspect: number | null,   // null = no logo
  *   qr: { count, dark(row, col) } | null,
+ *   title?: string,              // headline; "OPEN HOUSE" when left out
  * }
  * @returns { ops, descriptionTruncated }
  */
@@ -144,7 +202,7 @@ export function layoutFlyer(data, metrics) {
   const pad = 18;
   ops.push({ type: "rect", x: MARGIN, y, w: CW, h: bannerH, fill: data.accent });
   const titleSize = data.heroAspect ? 24 : 30;
-  const title = "OPEN HOUSE";
+  const title = data.title || "OPEN HOUSE";
   const titleW = metrics.width(title, titleSize, true);
   ops.push(text(MARGIN + pad, y + bannerH / 2 + titleSize * 0.36, title, titleSize, true, WHITE));
 
@@ -201,55 +259,10 @@ export function layoutFlyer(data, metrics) {
   // ---- Footer (bottom up), then the agent block above it ----
   const footerLines = data.footer ? wrap(metrics, data.footer, 7.5, false, CW, 2).lines : [];
   const footer = footerBlock(metrics, footerLines, 7.5, SOFT);
-  const agentH = 86;
   const agentBottom = (footerLines.length ? footer.top : BOTTOM) - 10;
-  const agentTop = agentBottom - agentH;
-  const agent = data.agent || {};
-  const hasAgentBlock = !!(agent.name || agent.brokerage || agent.phone || agent.email || data.hasHeadshot || data.logoAspect || data.qr);
-  if (hasAgentBlock) ops.push({ type: "line", x1: MARGIN, y1: agentTop, x2: MARGIN + CW, y2: agentTop, color: RULE, width: 0.75 });
-
-  const innerTop = agentTop + 12;
-  const innerH = agentH - 12;
-  let textX = MARGIN;
-  if (data.hasHeadshot) {
-    const d = 66;
-    ops.push({ type: "image", key: "headshot", x: MARGIN, y: innerTop + (innerH - d) / 2, w: d, h: d, fit: "cover", circle: true });
-    textX = MARGIN + d + 14;
-  }
-
-  let rightEdge = MARGIN + CW;
-  if (data.qr) {
-    const caption = "Scan for my page";
-    const captionSize = 6.5;
-    const qrSize = 58;
-    const blockH = qrSize + 4 + captionSize;
-    const qy = innerTop + (innerH - blockH) / 2;
-    ops.push({ type: "qr", x: rightEdge - qrSize, y: qy, size: qrSize, count: data.qr.count, dark: data.qr.dark });
-    ops.push(centerText(metrics, rightEdge - qrSize / 2, qy + qrSize + 4 + captionSize * ASCENT, caption, captionSize, false, SOFT));
-    rightEdge -= qrSize + 16;
-  }
-  if (data.logoAspect) {
-    const box = containBox(data.logoAspect, 110, 48);
-    ops.push({ type: "image", key: "logo", x: rightEdge - box.w, y: innerTop + (innerH - box.h) / 2, w: box.w, h: box.h, fit: "contain" });
-    rightEdge -= box.w + 16;
-  }
-
-  const agentLines = [
-    data.agent?.name && { value: data.agent.name, size: 15, bold: true, color: INK },
-    data.agent?.brokerage && { value: data.agent.brokerage, size: 10.5, bold: false, color: SOFT },
-    data.agent?.phone && { value: data.agent.phone, size: 10.5, bold: false, color: INK },
-    data.agent?.email && { value: data.agent.email, size: 10.5, bold: false, color: INK },
-  ].filter(Boolean);
-  const textMaxW = Math.max(40, rightEdge - textX);
-  const fittedAgent = agentLines.map((l) => ({ ...l, ...fitLine(metrics, l.value, l.size, 7, l.bold, textMaxW) }));
-  const gapAfter = (i) => (i === 0 ? 6 : 4);
-  const agentBlockH = fittedAgent.reduce((sum, l, i) => sum + l.size * ASCENT + (i < fittedAgent.length - 1 ? gapAfter(i) : 0), 0);
-  let baseline = innerTop + (innerH - agentBlockH) / 2;
-  fittedAgent.forEach((l, i) => {
-    baseline += l.size * ASCENT;
-    ops.push(text(textX, baseline, l.text, l.size, l.bold, l.color));
-    baseline += gapAfter(i);
-  });
+  const block = agentBlock(data, metrics, agentBottom);
+  const agentTop = block.top;
+  ops.push(...block.ops);
 
   ops.push(...footer.ops);
 
@@ -319,20 +332,23 @@ export function layoutFlyerModern(data, metrics) {
   //      edge, HOUSE (brand color) underneath it ----
   const titleSize = 62;
   const cap = titleSize * ASCENT;
+  // The headline's first word sits on the upper line, the rest below it.
+  const [first, ...rest] = (data.title || "OPEN HOUSE").split(" ");
+  const second = rest.join(" ");
   let openBase;
   if (hasHero) {
     openBase = MARGIN + heroH - 6;
     const tabTop = openBase - cap - 12;
-    ops.push({ type: "rect", x: MARGIN, y: tabTop, w: metrics.width("OPEN", titleSize, true) + 16, h: MARGIN + heroH - tabTop, fill: WHITE });
+    ops.push({ type: "rect", x: MARGIN, y: tabTop, w: metrics.width(first, titleSize, true) + 16, h: MARGIN + heroH - tabTop, fill: WHITE });
   } else {
     openBase = (headerBottom > MARGIN ? headerBottom + 14 : MARGIN) + cap;
   }
-  ops.push(text(MARGIN, openBase, "OPEN", titleSize, true, INK));
+  ops.push(text(MARGIN, openBase, first, titleSize, true, INK));
   const houseBase = openBase + 14 + cap;
-  ops.push(text(MARGIN, houseBase, "HOUSE", titleSize, true, accent));
+  ops.push(text(MARGIN, houseBase, second, titleSize, true, accent));
 
   // Date and time, right-aligned beside HOUSE.
-  const houseW = metrics.width("HOUSE", titleSize, true);
+  const houseW = metrics.width(second, titleSize, true);
   const whenMaxW = CW - houseW - 24;
   const when = [
     data.dateLine && { value: data.dateLine, size: 16, bold: true, color: accent },
@@ -446,6 +462,172 @@ export function layoutFlyerModern(data, metrics) {
   }
 
   return { ops, descriptionTruncated };
+}
+
+// ---- Listing brochure: two pages, printed front and back ----
+
+// Up to nine photos beyond the main one: three on the cover once there are
+// five or more, up to six on the back.
+export const BROCHURE_MAX_PHOTOS = 10;
+export function brochurePhotoSplit(thumbCount) {
+  const n = Math.min(BROCHURE_MAX_PHOTOS - 1, thumbCount || 0);
+  const cover = n >= 5 ? 3 : 0;
+  return { cover, back: Math.min(6, n - cover) };
+}
+
+// Wraps the write-up paragraph by paragraph and pours the lines into
+// columns. A blank line in the source leaves a gap between paragraphs.
+function flowText(metrics, value, size, colW, cols, maxH) {
+  const leading = size * 1.38;
+  const lines = [];
+  let gap = false;
+  for (const raw of String(value || "").split("\n")) {
+    if (!raw.trim()) { gap = lines.length > 0; continue; }
+    wrap(metrics, raw, size, false, colW).lines.forEach((l, i) => lines.push({ value: l, gap: i === 0 && gap }));
+    gap = false;
+  }
+  const placed = [];
+  let col = 0;
+  let y = 0;
+  let height = 0;
+  // Aim for level columns; the last one takes whatever is left.
+  const total = lines.reduce((sum, l) => sum + leading + (l.gap ? leading / 2 : 0), 0);
+  const target = Math.min(maxH, Math.max(leading, total / cols + leading));
+  for (const l of lines) {
+    let top = y + (l.gap && y > 0 ? leading / 2 : 0);
+    if (top + size > (col < cols - 1 ? target : maxH)) {
+      if (col === cols - 1) return { placed, height, truncated: true };
+      col++;
+      top = 0;
+    }
+    placed.push({ value: l.value, col, top });
+    y = top + leading;
+    height = Math.max(height, y);
+  }
+  return { placed, height, truncated: false };
+}
+
+function photoGrid(keys, top, height) {
+  const gap = 8;
+  const n = keys.length;
+  const cols = n === 1 ? 1 : n === 2 || n === 4 ? 2 : 3;
+  const rows = Math.ceil(n / cols);
+  const rowH = (height - gap * (rows - 1)) / rows;
+  return keys.map((key, i) => {
+    const row = Math.floor(i / cols);
+    // A short last row stretches to the full width.
+    const inRow = row === rows - 1 ? n - row * cols : cols;
+    const w = (CW - gap * (inRow - 1)) / inRow;
+    return { type: "image", key, x: MARGIN + (i % cols) * (w + gap), y: top + row * (rowH + gap), w, h: rowH, fit: "cover" };
+  });
+}
+
+function brochureCover(data, metrics) {
+  const ops = [];
+  let y = MARGIN;
+  const bannerH = 48;
+  ops.push({ type: "rect", x: MARGIN, y, w: CW, h: bannerH, fill: data.accent });
+  const t = fitLine(metrics, data.title || "FOR SALE", 24, 14, true, CW - 36);
+  ops.push(centerText(metrics, PAGE_W / 2, y + bannerH / 2 + t.size * 0.36, t.text, t.size, true, WHITE));
+  y += bannerH + 8;
+
+  const { cover } = brochurePhotoSplit(data.thumbCount);
+  if (data.heroAspect) {
+    const h = cover ? 350 : 440;
+    ops.push({ type: "image", key: "hero", x: MARGIN, y, w: CW, h, fit: "cover" });
+    y += h + 8;
+  }
+  if (cover) {
+    const gap = 8;
+    const w = (CW - gap * (cover - 1)) / cover;
+    for (let i = 0; i < cover; i++) ops.push({ type: "image", key: `thumb${i}`, x: MARGIN + i * (w + gap), y, w, h: 104, fit: "cover" });
+    y += 104;
+  }
+  y += 16;
+
+  const rows = [
+    data.price && { value: data.price, size: 32, min: 18, bold: true, color: data.accent, gap: 12 },
+    data.address && { value: data.address, size: 18, min: 11, bold: true, color: INK, gap: 10 },
+    data.stats && { value: data.stats, size: 13, min: 9, bold: false, color: SOFT, gap: 8 },
+  ].filter(Boolean);
+  for (const r of rows) {
+    const f = fitLine(metrics, r.value, r.size, r.min, r.bold, CW);
+    ops.push(centerText(metrics, PAGE_W / 2, y + f.size * ASCENT, f.text, f.size, r.bold, r.color));
+    y += f.size * ASCENT + r.gap;
+  }
+
+  ops.push(...agentBlock(data, metrics, BOTTOM).ops);
+  return ops;
+}
+
+function brochureBack(data, metrics) {
+  const ops = [];
+  let y = MARGIN;
+  const h = fitLine(metrics, "ABOUT THIS HOME", 20, 14, true, CW);
+  ops.push(text(MARGIN, y + h.size * ASCENT, h.text, h.size, true, data.accent));
+  y += h.size * ASCENT + 10;
+  const sub = [data.address, data.price].filter(Boolean).join("  |  ");
+  if (sub) {
+    const f = fitLine(metrics, sub, 11.5, 8, true, CW);
+    ops.push(text(MARGIN, y + f.size * ASCENT, f.text, f.size, true, INK));
+    y += f.size * ASCENT + 7;
+  }
+  if (data.stats) {
+    const f = fitLine(metrics, data.stats, 10.5, 8, false, CW);
+    ops.push(text(MARGIN, y + f.size * ASCENT, f.text, f.size, false, SOFT));
+    y += f.size * ASCENT + 7;
+  }
+  y += 6;
+  ops.push({ type: "line", x1: MARGIN, y1: y, x2: MARGIN + CW, y2: y, color: data.accent, width: 1.5 });
+  y += 14;
+
+  const footerLines = data.footer ? wrap(metrics, data.footer, 7.5, false, CW, 2).lines : [];
+  const footer = footerBlock(metrics, footerLines, 7.5, SOFT);
+  const block = agentBlock(data, metrics, (footerLines.length ? footer.top : BOTTOM) - 10);
+  const bodyEnd = block.top - 12;
+
+  const { cover, back } = brochurePhotoSplit(data.thumbCount);
+  const keys = Array.from({ length: back }, (_, i) => `thumb${cover + i}`);
+  const rows = keys.length > 3 ? 2 : keys.length ? 1 : 0;
+  // The photos keep at least this much; the write-up gets the rest.
+  const gridMin = rows * 96 + Math.max(0, rows - 1) * 8;
+  const room = bodyEnd - y - (rows ? gridMin + 14 : 0);
+
+  // Largest type that fits the whole write-up, in two columns once it's long.
+  const words = String(data.description || "").split(/\s+/).filter(Boolean).length;
+  const cols = words > 90 ? 2 : 1;
+  const gutter = 22;
+  const colW = (CW - gutter * (cols - 1)) / cols;
+  let size = 12;
+  let flow = flowText(metrics, data.description, size, colW, cols, room);
+  while (flow.truncated && size > 8.5) {
+    size -= 0.5;
+    flow = flowText(metrics, data.description, size, colW, cols, room);
+  }
+  if (flow.truncated && flow.placed.length) {
+    const last = flow.placed[flow.placed.length - 1];
+    last.value = truncate(metrics, last.value.replace(/[\s,;:.]+$/, "") + ELLIPSIS, size, false, colW);
+  }
+  for (const l of flow.placed) ops.push(text(MARGIN + l.col * (colW + gutter), y + l.top + size * ASCENT, l.value, size, false, INK));
+
+  if (rows) {
+    const top = y + (flow.placed.length ? flow.height + 14 : 0);
+    const height = Math.min(bodyEnd - top, rows * 180);
+    ops.push(...photoGrid(keys, top, height));
+  }
+
+  ops.push(...block.ops, ...footer.ops);
+  return { ops, descriptionTruncated: flow.truncated };
+}
+
+/**
+ * Takes the same `data` as layoutFlyer. `description` may hold line breaks,
+ * and `thumbCount` goes up to nine.
+ * @returns { pages: [ops, ops], descriptionTruncated }
+ */
+export function layoutBrochure(data, metrics) {
+  const back = brochureBack(data, metrics);
+  return { pages: [brochureCover(data, metrics), back.ops], descriptionTruncated: back.descriptionTruncated };
 }
 
 export const SIGN_IN_ROWS = 15;
