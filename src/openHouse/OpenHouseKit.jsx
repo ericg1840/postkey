@@ -11,6 +11,7 @@ import {
 } from "../lib/openHouse.mjs";
 import { layoutFlyer, layoutFlyerModern, layoutSignIn, layoutBrochure, BROCHURE_MAX_PHOTOS } from "../lib/openHouseLayout.mjs";
 import { AVOID, scanFairHousing } from "../lib/fairHousing.mjs";
+import { layoutTrifold, TRIFOLD_MAX_PHOTOS, TRI_W, TRI_H } from "../lib/trifoldLayout.mjs";
 import { loadMetrics, isReadable, makeImageCache, drawToCanvas, buildPdf, makeQr } from "./render.js";
 
 // Listing Kit: a branded listing flyer, a two-page brochure, and an open
@@ -92,6 +93,7 @@ export default function OpenHouseKit({ listing, photos, headshot, logo, accentCo
   const [sqft, setSqft] = useState(listing.sqft || "");
   const [piece, setPiece] = useState(initialPiece);
   const [headline, setHeadline] = useState(initialHeadline);
+  const [fold, setFold] = useState("trifold");
   // Each piece keeps its own write-up: the brochure has room for the whole
   // post, the flyers for about 60 words.
   const [descriptions, setDescriptions] = useState(() => {
@@ -163,7 +165,8 @@ export default function OpenHouseKit({ listing, photos, headshot, logo, accentCo
 
   // Photos that can actually be printed, in order: the Listing tool's, then
   // any added here. One that can't be read back (see isReadable) is skipped.
-  const maxPhotos = piece === "brochure" ? BROCHURE_MAX_PHOTOS : FLYER_MAX_PHOTOS;
+  const trifold = piece === "brochure" && fold === "trifold";
+  const maxPhotos = trifold ? TRIFOLD_MAX_PHOTOS : piece === "brochure" ? BROCHURE_MAX_PHOTOS : FLYER_MAX_PHOTOS;
   const printablePhotos = useMemo(
     () => [...photos.filter((p) => p?.img), ...extraPhotos].filter((p) => isReadable(p.img)).slice(0, maxPhotos),
     [photos, extraPhotos, maxPhotos],
@@ -211,7 +214,7 @@ export default function OpenHouseKit({ listing, photos, headshot, logo, accentCo
       qr,
     };
     if (piece === "brochure") {
-      const brochure = layoutBrochure(data, metrics);
+      const brochure = (fold === "trifold" ? layoutTrifold : layoutBrochure)(data, metrics);
       return { pages: brochure.pages, truncated: brochure.descriptionTruncated, signIn: null };
     }
     const flyer = (template === "modern" ? layoutFlyerModern : layoutFlyer)(data, metrics);
@@ -227,7 +230,7 @@ export default function OpenHouseKit({ listing, photos, headshot, logo, accentCo
       logoAspect: data.logoAspect,
     }, metrics) : null;
     return { pages: [flyer.ops], truncated: flyer.descriptionTruncated, signIn: signIn?.ops || null };
-  }, [metrics, listing, sqft, piece, headline, template, website, accent, dateLine, timeLine, description, footer, images, printablePhotos.length, qr]);
+  }, [metrics, listing, sqft, piece, fold, headline, template, website, accent, dateLine, timeLine, description, footer, images, printablePhotos.length, qr]);
 
   const signInView = piece === "openHouse" && showSignIn;
   const previewPages = useMemo(
@@ -239,9 +242,9 @@ export default function OpenHouseKit({ listing, photos, headshot, logo, accentCo
     if (!previewWidth) return;
     previewPages.forEach((ops, i) => {
       const canvas = canvasRefs.current[i];
-      if (canvas && ops) drawToCanvas(canvas, ops, images, getPrepared, Math.min(previewWidth, 520));
+      if (canvas && ops) drawToCanvas(canvas, ops, images, getPrepared, Math.min(previewWidth, trifold ? 640 : 520), trifold ? [TRI_W, TRI_H] : undefined);
     });
-  }, [previewPages, images, getPrepared, previewWidth]);
+  }, [previewPages, images, getPrepared, previewWidth, trifold]);
 
   const words = countWords(cleanPostText(description));
   const flags = scanFairHousing(cleanPostText(description));
@@ -273,6 +276,7 @@ export default function OpenHouseKit({ listing, photos, headshot, logo, accentCo
       blob = await buildPdf(ops, images, getPrepared, {
         title: `${heading}${listing.address ? ` – ${metrics.sanitize(listing.address)}` : ""}`,
         author: metrics.sanitize(listing.agentName),
+        pageSize: kind === "brochure" && trifold ? [TRI_W, TRI_H] : undefined,
       });
     } catch {
       setError("Couldn't create the PDF. Try removing a photo and downloading again.");
@@ -354,6 +358,15 @@ export default function OpenHouseKit({ listing, photos, headshot, logo, accentCo
                   <span className={label} style={labelStyle}>HEADLINE</span>
                   <select className="input" value={headline} onChange={(e) => setHeadline(e.target.value)}>
                     {LISTING_HEADLINES.map((h) => <option key={h} value={h}>{h}</option>)}
+                  </select>
+                </label>
+              )}
+              {piece === "brochure" && (
+                <label className="block">
+                  <span className={label} style={labelStyle}>BROCHURE STYLE</span>
+                  <select className="input" value={fold} onChange={(e) => setFold(e.target.value)}>
+                    <option value="trifold">Trifold (one sheet, folded in thirds)</option>
+                    <option value="flat">Front and back (two pages)</option>
                   </select>
                 </label>
               )}
@@ -496,7 +509,7 @@ export default function OpenHouseKit({ listing, photos, headshot, logo, accentCo
                     style={{ display: "block", maxWidth: "100%", boxShadow: "0 12px 30px rgba(27,36,48,0.2)" }} />
                 ))}
               </div>
-              <p className="font-body text-xs text-center" style={{ color: UI.inkSoft }}>{piece === "brochure" ? "Two US Letter pages. Print double-sided, flipped on the long edge, at 100% scale." : "US Letter, ready to print at 100% scale."}</p>
+              <p className="font-body text-xs text-center" style={{ color: UI.inkSoft }}>{trifold ? "Outside, then inside. Print double-sided on US Letter, flipped on the short edge, at 100% scale, and fold in thirds." : piece === "brochure" ? "Two US Letter pages. Print double-sided, flipped on the long edge, at 100% scale." : "US Letter, ready to print at 100% scale."}</p>
               {notes.length > 0 && (
                 <ul className="grid gap-1.5 font-body text-xs" style={{ color: UI.ink }}>
                   {notes.map((n) => (

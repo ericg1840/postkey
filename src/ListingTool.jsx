@@ -2455,7 +2455,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
                 </span>
                 <div className="min-w-0">
                   <h3 className="font-body text-base font-semibold" style={{ color: UI.ink }}>Listing Kit</h3>
-                  <p className="font-body text-xs mt-1" style={{ color: UI.inkSoft }}>A printable flyer, two-page brochure and open house sign-in sheet for this listing, with your branding.</p>
+                  <p className="font-body text-xs mt-1" style={{ color: UI.inkSoft }}>A printable flyer, brochure and open house sign-in sheet for this listing, with your branding.</p>
                 </div>
               </div>
               <button

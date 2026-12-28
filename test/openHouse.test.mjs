@@ -9,6 +9,7 @@ import {
 import {
   layoutFlyer, layoutFlyerModern, layoutSignIn, layoutBrochure, brochurePhotoSplit, opBounds, wrap, PAGE_W, PAGE_H, MARGIN, SIGN_IN_ROWS,
 } from "../src/lib/openHouseLayout.mjs";
+import { layoutTrifold, TRI_W, TRI_H, PANEL_W, TRI_PAD } from "../src/lib/trifoldLayout.mjs";
 import { scanFairHousing } from "../src/lib/fairHousing.mjs";
 
 // The real Helvetica metrics the PDF is set in, so "fits inside the
@@ -16,7 +17,10 @@ import { scanFairHousing } from "../src/lib/fairHousing.mjs";
 const doc = await PDFDocument.create();
 const regular = await doc.embedFont(StandardFonts.Helvetica);
 const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-const metrics = { width: (t, size, b) => (b ? bold : regular).widthOfTextAtSize(t, size) };
+const serif = await doc.embedFont(StandardFonts.TimesRoman);
+const italic = await doc.embedFont(StandardFonts.TimesRomanItalic);
+const fonts = { serif, italic };
+const metrics = { width: (t, size, b) => (fonts[b] || (b ? bold : regular)).widthOfTextAtSize(t, size) };
 
 const qr = { count: 25, dark: (r, c) => (r + c) % 2 === 0 };
 
@@ -346,4 +350,39 @@ test("cleanPostText drops hashtags and emoji but keeps the words and breaks", ()
 
 test("the listing description doesn't mention an open house", () => {
   assert.doesNotMatch(defaultDescription({ address: "1 A St" }, { openHouse: false }), /open house|touring/i);
+});
+
+// Every op stays inside one panel's padding, so nothing lands on a fold or
+// past what the printer reaches.
+function assertInsidePanels(ops, label) {
+  for (const op of ops) {
+    const b = opBounds(op, metrics);
+    const panel = Math.floor((b.x0 + 0.01) / PANEL_W);
+    const where = `${label}: ${op.type} ${op.text || op.key || ""}`;
+    assert.ok(b.x0 >= panel * PANEL_W + TRI_PAD - 1 && b.x1 <= (panel + 1) * PANEL_W - TRI_PAD + 1, `${where} crosses a fold (${b.x0}-${b.x1})`);
+    assert.ok(b.y0 >= TRI_PAD - 1 && b.y1 <= TRI_H - TRI_PAD + 1 && b.x1 <= TRI_W, `${where} leaves the page (${b.y0}-${b.y1})`);
+    if (op.type === "image") assert.ok(b.y1 - b.y0 >= 30, `${where} is squashed`);
+  }
+}
+
+test("trifold keeps everything inside its panels without overlaps", () => {
+  for (const [label, data] of [["full", { ...FULL, website: "example.com", description: POST }], ["empty", EMPTY],
+    ["oversized", { ...OVERSIZED, website: LONG, thumbCount: 5 }],
+    ...[0, 1, 2, 3, 4, 5].map((n) => [`${n} thumbs`, { ...FULL, thumbCount: n, description: POST }]),
+    ["no hero", { ...FULL, heroAspect: null, thumbCount: 0 }]]) {
+    const { pages } = layoutTrifold(data, metrics);
+    assert.equal(pages.length, 2);
+    pages.forEach((ops, i) => {
+      assertInsidePanels(ops, `${label} p${i + 1}`);
+      assertNoTextOverlap(ops, `${label} p${i + 1}`);
+    });
+  }
+});
+
+test("trifold prints six photos once each and reports a write-up too long to fit", () => {
+  const { pages, descriptionTruncated } = layoutTrifold({ ...FULL, thumbCount: 5, description: POST.slice(0, 700) }, metrics);
+  assert.equal(descriptionTruncated, false);
+  const keys = pages.flat().filter((o) => o.type === "image" && /^(hero|thumb)/.test(o.key)).map((o) => o.key).sort();
+  assert.deepEqual(keys, ["hero", "thumb0", "thumb1", "thumb2", "thumb3", "thumb4"]);
+  assert.equal(layoutTrifold({ ...FULL, thumbCount: 5, description: Array(8).fill(POST).join("\n\n") }, metrics).descriptionTruncated, true);
 });

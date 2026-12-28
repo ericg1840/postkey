@@ -36,7 +36,7 @@ export const DESCENT = 0.22;
 const ELLIPSIS = "…";
 
 // The widest prefix of `text` (plus an ellipsis) that fits `maxW`.
-function truncate(metrics, text, size, bold, maxW) {
+export function truncate(metrics, text, size, bold, maxW) {
   if (metrics.width(text, size, bold) <= maxW) return text;
   let lo = 0;
   let hi = text.length;
@@ -109,7 +109,7 @@ function footerBlock(metrics, lines, size, color, bold = false, bottom = BOTTOM)
 }
 
 // Fits an image of aspect `aspect` (w/h) inside a maxW x maxH box.
-function containBox(aspect, maxW, maxH) {
+export function containBox(aspect, maxW, maxH) {
   if (!aspect || !Number.isFinite(aspect)) return { w: maxW, h: maxH };
   return aspect > maxW / maxH ? { w: maxW, h: maxW / aspect } : { w: maxH * aspect, h: maxH };
 }

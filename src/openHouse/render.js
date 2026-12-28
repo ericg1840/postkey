@@ -23,8 +23,16 @@ const PX_PER_PT = PRINT_DPI / 72;
 const MAX_IMAGE_PX = 2000;
 
 const CANVAS_FONT = 'Helvetica, Arial, "Liberation Sans", sans-serif';
+const CANVAS_SERIF = '"Times New Roman", Times, "Liberation Serif", serif';
 
 // ---- Fonts and text ----
+
+// A text op's `bold` is its style: false, true, "serif" or "italic".
+const fontName = (style) => (typeof style === "string" ? style : style ? "bold" : "regular");
+const canvasFont = (style, size) => {
+  if (style === "serif" || style === "italic") return `${style === "italic" ? "italic " : ""}${size}px ${CANVAS_SERIF}`;
+  return `${style ? "bold " : ""}${size}px ${CANVAS_FONT}`;
+};
 
 let fontsPromise = null;
 
@@ -38,6 +46,8 @@ async function loadFonts() {
       return {
         regular: await doc.embedFont(StandardFonts.Helvetica),
         bold: await doc.embedFont(StandardFonts.HelveticaBold),
+        serif: await doc.embedFont(StandardFonts.TimesRoman),
+        italic: await doc.embedFont(StandardFonts.TimesRomanItalic),
       };
     })();
   }
@@ -73,7 +83,7 @@ export async function loadMetrics() {
   const fonts = await loadFonts();
   const sanitizeRegular = makeSanitizer(fonts.regular);
   return {
-    width: (text, size, bold) => (bold ? fonts.bold : fonts.regular).widthOfTextAtSize(text, size),
+    width: (text, size, style) => fonts[fontName(style)].widthOfTextAtSize(text, size),
     sanitize: sanitizeRegular,
   };
 }
@@ -167,17 +177,17 @@ function qrRuns(op) {
 
 // ---- Canvas preview ----
 
-export function drawToCanvas(canvas, ops, images, getPrepared, cssWidth) {
+export function drawToCanvas(canvas, ops, images, getPrepared, cssWidth, [pageW, pageH] = [PAGE_W, PAGE_H]) {
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
-  const s = cssWidth / PAGE_W;
+  const s = cssWidth / pageW;
   canvas.width = Math.round(cssWidth * dpr);
-  canvas.height = Math.round(PAGE_H * s * dpr);
+  canvas.height = Math.round(pageH * s * dpr);
   canvas.style.width = `${cssWidth}px`;
-  canvas.style.height = `${PAGE_H * s}px`;
+  canvas.style.height = `${pageH * s}px`;
   const ctx = canvas.getContext("2d");
   ctx.setTransform(dpr * s, 0, 0, dpr * s, 0, 0);
   ctx.fillStyle = "#FFFFFF";
-  ctx.fillRect(0, 0, PAGE_W, PAGE_H);
+  ctx.fillRect(0, 0, pageW, pageH);
 
   for (const op of ops) {
     if (op.type === "rect") {
@@ -192,7 +202,7 @@ export function drawToCanvas(canvas, ops, images, getPrepared, cssWidth) {
       ctx.stroke();
     } else if (op.type === "text") {
       ctx.fillStyle = op.color;
-      ctx.font = `${op.bold ? "bold " : ""}${op.size}px ${CANVAS_FONT}`;
+      ctx.font = canvasFont(op.bold, op.size);
       ctx.textBaseline = "alphabetic";
       ctx.fillText(op.text, op.x, op.y);
     } else if (op.type === "image") {
@@ -228,21 +238,23 @@ function canvasBytes(canvas, png) {
   });
 }
 
-export async function buildPdf(ops, images, getPrepared, { title, author } = {}) {
+export async function buildPdf(ops, images, getPrepared, { title, author, pageSize: [pageW, pageH] = [PAGE_W, PAGE_H] } = {}) {
   const doc = await PDFDocument.create();
-  const regular = await doc.embedFont(StandardFonts.Helvetica);
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const names = { regular: StandardFonts.Helvetica, bold: StandardFonts.HelveticaBold, serif: StandardFonts.TimesRoman, italic: StandardFonts.TimesRomanItalic };
+  const fonts = {};
+  const used = new Set((Array.isArray(ops[0]) ? ops.flat() : ops).filter((o) => o.type === "text").map((o) => fontName(o.bold)));
+  for (const name of used) fonts[name] = await doc.embedFont(names[name]);
   if (title) doc.setTitle(title);
   if (author) doc.setAuthor(author);
   doc.setCreator("PostKey");
   doc.setProducer("PostKey");
-  const Y = (y) => PAGE_H - y;
+  const Y = (y) => pageH - y;
   // A headshot or logo printed on both brochure pages is stored once.
   const embeds = new Map();
 
   // `ops` is one page's operations, or a list of pages.
   for (const pageOps of Array.isArray(ops[0]) ? ops : [ops]) {
-  const page = doc.addPage([PAGE_W, PAGE_H]);
+  const page = doc.addPage([pageW, pageH]);
   for (const op of pageOps) {
     if (op.type === "rect") {
       page.drawRectangle({
@@ -253,7 +265,7 @@ export async function buildPdf(ops, images, getPrepared, { title, author } = {})
     } else if (op.type === "line") {
       page.drawLine({ start: { x: op.x1, y: Y(op.y1) }, end: { x: op.x2, y: Y(op.y2) }, thickness: op.width, color: hexToRgb(op.color) });
     } else if (op.type === "text") {
-      page.drawText(op.text, { x: op.x, y: Y(op.y), size: op.size, font: op.bold ? bold : regular, color: hexToRgb(op.color) });
+      page.drawText(op.text, { x: op.x, y: Y(op.y), size: op.size, font: fonts[fontName(op.bold)], color: hexToRgb(op.color) });
     } else if (op.type === "image") {
       const source = images[op.key];
       if (!source) continue;
