@@ -26,7 +26,7 @@ import { defaultCornerMessage } from "./lib/angled.mjs";
 import { drawListingSlide } from "./listingSlides.mjs";
 import { CarouselEditor, useCarouselPhotos } from "./CarouselEditor.jsx";
 
-// The Open House Kit (flyer + sign-in sheet PDFs) loads only when opened,
+// The Listing Kit (flyer, brochure and open house PDFs) loads only when opened,
 // so its PDF library never weighs on the Listing tool itself.
 const OpenHouseKit = lazy(() => import("./openHouse/OpenHouseKit.jsx"));
 
@@ -1974,7 +1974,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
                       <input type="time" className="input" aria-label="Open house start time" value={form.openHouseStart} onChange={update("openHouseStart")} />
                       <input type="time" className="input" aria-label="Open house end time" value={form.openHouseEnd} onChange={update("openHouseEnd")} />
                     </div>
-                    <span className="font-body text-xs block mt-1" style={{ color: UI.inkSoft }}>Carries over to your Open House Kit flyer and sign-in sheet.</span>
+                    <span className="font-body text-xs block mt-1" style={{ color: UI.inkSoft }}>Carries over to your Listing Kit open house flyer and sign-in sheet.</span>
                   </div>
                 )}
 
@@ -2454,8 +2454,8 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
                   <DoorOpen size={18} />
                 </span>
                 <div className="min-w-0">
-                  <h3 className="font-body text-base font-semibold" style={{ color: UI.ink }}>Open House Kit</h3>
-                  <p className="font-body text-xs mt-1" style={{ color: UI.inkSoft }}>A printable flyer and sign-in sheet for this listing, with your branding.</p>
+                  <h3 className="font-body text-base font-semibold" style={{ color: UI.ink }}>Listing Kit</h3>
+                  <p className="font-body text-xs mt-1" style={{ color: UI.inkSoft }}>A printable flyer, brochure and open house sign-in sheet for this listing, with your branding.</p>
                 </div>
               </div>
               <button
@@ -2464,7 +2464,7 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
                 className="press-fx w-full mt-3 rounded-lg font-body font-bold text-sm flex items-center justify-center gap-2 transition hover:opacity-90"
                 style={{ minHeight: 44, background: WHITE, color: UI.ink, border: `2.5px solid ${UI.ink}`, boxShadow: `3px 3px 0 ${UI.ink}` }}
               >
-                <DoorOpen size={16} /> Open House Kit
+                <DoorOpen size={16} /> Open Listing Kit
               </button>
             </div>
           </div>
@@ -2495,6 +2495,8 @@ export function ListingTool({ onSwitchTool, onGoHome }) {
             accentColor={brandKit?.accentColor || ""}
             website={brandKit?.website || ""}
             schedule={{ date: form.openHouseDate, start: form.openHouseStart, end: form.openHouseEnd }}
+            initialPiece={form.template === "open_house" ? "openHouse" : "flyer"}
+            initialHeadline={{ just_listed: "Just Listed", coming_soon: "Coming Soon", price_improvement: "New Price" }[form.template] || "For Sale"}
             onClose={closeOpenHouseKit}
           />
         </Suspense>

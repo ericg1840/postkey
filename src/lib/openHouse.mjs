@@ -45,7 +45,7 @@ export function statsLine({ beds, baths, sqft } = {}) {
 // fair-housing-safe before the agent touches it. The agent's own
 // "highlight" line is included as written; the editor scans everything,
 // including that, with scanFairHousing() before download.
-export function defaultDescription({ address, beds, baths, sqft, highlight } = {}) {
+export function defaultDescription({ address, beds, baths, sqft, highlight } = {}, { openHouse = true } = {}) {
   const b = clean(beds);
   const ba = clean(baths);
   const sq = clean(sqft);
@@ -53,13 +53,15 @@ export function defaultDescription({ address, beds, baths, sqft, highlight } = {
 
   const kind = [b && `${b}-bedroom`, ba && `${ba}-bath`].filter(Boolean).join(", ");
   let home = kind ? `This ${kind} home` : "This home";
-  home += sq ? ` offers ${sq} square feet of living space.` : " is open for touring.";
+  home += sq ? ` offers ${sq} square feet of living space.` : openHouse ? " is open for touring." : " is now available.";
 
   const sentences = [
     street ? `Welcome to ${street}.` : "",
     home,
     clean(highlight) ? `${clean(highlight).replace(/[.!\s]+$/, "")}.` : "",
-    "Stop by during the open house to tour the home and ask any questions.",
+    openHouse
+      ? "Stop by during the open house to tour the home and ask any questions."
+      : "Contact me for more details or to schedule a showing.",
   ].filter(Boolean);
   return trimToWords(sentences.join(" "));
 }
@@ -130,4 +132,34 @@ export const DEFAULT_FLYER_TEMPLATE = "classic";
 // printed on a flyer, without the protocol or a trailing slash.
 export function displayWebsite(value) {
   return clean(value).replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").replace(/\/+$/, "");
+}
+
+// The headlines a listing flyer or brochure can lead with.
+export const LISTING_HEADLINES = ["For Sale", "Just Listed", "Coming Soon", "New Price"];
+
+// Emoji and the joiners that build them. ©, ® and ™ count as pictographs to
+// Unicode but belong in print.
+const EMOJI = /(?![©®™])(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|\u{FE0F}|\u{200D}|\u{20E3})/gu;
+const STARTS_WITH_EMOJI = /^\s*(?![©®™])[\p{Extended_Pictographic}]/u;
+// Needs a letter first and two characters, so "#3" and "Unit #B" stay.
+const HASHTAG = /(^|\s)#\p{L}[\p{L}\p{N}_]+/gu;
+
+// Turns a Zillow or Facebook write-up into print copy: hashtags and emoji
+// come out, line and paragraph breaks stay, and a run of lines that emoji
+// were marking as a list gets plain bullets instead.
+export function cleanPostText(value) {
+  const raws = String(value ?? "").split(/\r\n?|\n/);
+  const marked = raws.map((raw) => STARTS_WITH_EMOJI.test(raw));
+  const out = [];
+  let blank = false;
+  raws.forEach((raw, i) => {
+    let line = raw.replace(HASHTAG, "$1").replace(EMOJI, "").replace(/[ \t]+/g, " ").replace(/ ([,.!?;:])/g, "$1").trim();
+    if (!line) { blank = true; return; }
+    // One emoji-led line on its own is a headline, not a list item.
+    if (marked[i] && (marked[i - 1] || marked[i + 1]) && !line.startsWith("•")) line = `• ${line}`;
+    if (blank && out.length) out.push("");
+    out.push(line);
+    blank = false;
+  });
+  return out.join("\n");
 }
